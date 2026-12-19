@@ -1,0 +1,17 @@
+# secrets & local config
+.env
+# dependencies
+/vendor/
+/api/vendor/
+node_modules/
+# runtime
+/uploads/*
+!/uploads/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+*.log
+.DS_Store
+Thumbs.db
+
+# client documents stay local (private)
+/docs/

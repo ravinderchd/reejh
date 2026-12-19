@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reejh Closet — Build Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --plum:#7B2D4F; --plum-dark:#5A1F3A; --rose:#C2577A; --dusty-rose:#E7B4C3;
+    --blush:#F8E8EE; --ivory:#FFF9F7; --gold:#C9A24B; --ink:#3A2530;
+    --sage:#6F9E84; --amber:#D98C2B; --danger:#B3261E; --muted:#7a6470;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:Poppins,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--ivory);line-height:1.6;font-size:15px}
+  h1,h2,h3{font-family:"Playfair Display",Georgia,serif;color:var(--plum);line-height:1.25}
+  a{color:var(--plum)}
+  /* layout */
+  .side{position:fixed;inset:0 auto 0 0;width:250px;background:var(--plum-dark);color:#fff;padding:28px 20px;overflow-y:auto}
+  .side .brand{font-family:"Playfair Display",serif;font-size:24px;letter-spacing:.5px}
+  .side .brand small{display:block;font-family:Poppins,sans-serif;font-size:12px;color:var(--dusty-rose);letter-spacing:1.5px;text-transform:uppercase;margin-top:4px}
+  .side nav{margin-top:28px;display:flex;flex-direction:column;gap:2px}
+  .side nav a{color:#f3dbe4;text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14px}
+  .side nav a:hover{background:rgba(255,255,255,.1);color:#fff}
+  .side .gold-line{height:2px;background:var(--gold);width:40px;margin-top:14px;border-radius:2px}
+  main{margin-left:250px;padding:40px 48px 80px;max-width:1150px}
+  .hero{background:linear-gradient(135deg,var(--plum) 0%,var(--rose) 100%);color:#fff;border-radius:18px;padding:36px 40px;position:relative;overflow:hidden}
+  .hero h1{color:#fff;margin:0 0 6px;font-size:36px}
+  .hero p{margin:4px 0;color:#fde9f0}
+  .hero::after{content:"❀";position:absolute;right:30px;top:-10px;font-size:180px;color:rgba(255,255,255,.08)}
+  .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:22px}
+  .meta div{background:rgba(255,255,255,.14);border-radius:10px;padding:10px 14px;font-size:13px}
+  .meta b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--dusty-rose)}
+  section{margin-top:44px}
+  section>h2{font-size:26px;margin:0 0 16px;padding-bottom:8px;border-bottom:2px solid var(--dusty-rose)}
+  section h3{font-size:19px;margin:24px 0 10px}
+  .card{background:#fff;border:1px solid #f0dbe3;border-radius:12px;padding:18px 22px;box-shadow:0 2px 10px rgba(123,45,79,.06)}
+  .note{background:var(--blush);border-left:4px solid var(--rose);border-radius:8px;padding:12px 16px;margin:14px 0}
+  .warn{background:#fdf1e2;border-left:4px solid var(--amber);border-radius:8px;padding:12px 16px;margin:14px 0}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(123,45,79,.06);font-size:14px}
+  th{background:var(--plum);color:#fff;text-align:left;padding:10px 14px;font-weight:500}
+  td{padding:10px 14px;border-top:1px solid #f3e3ea;vertical-align:top}
+  tr:nth-child(even) td{background:#fdf6f8}
+  td.c,th.c{text-align:center}
+  .yes{color:var(--sage);font-weight:600}.no{color:var(--danger);font-weight:600}.q{color:var(--amber);font-weight:600}
+  code{background:var(--blush);color:var(--plum-dark);padding:1px 6px;border-radius:5px;font-size:13px}
+  ul{padding-left:20px}li{margin:3px 0}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .card h3{margin-top:0}
+  .tag{display:inline-block;background:var(--blush);color:var(--plum);border:1px solid var(--dusty-rose);border-radius:20px;padding:2px 10px;font-size:12.5px;margin:3px 3px 3px 0}
+  /* palette */
+  .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+  .sw{background:#fff;border-radius:12px;overflow:hidden;border:1px solid #f0dbe3}
+  .sw .chip{height:70px}
+  .sw div.t{padding:8px 12px;font-size:13px}
+  .sw b{display:block}
+  .sw span{color:var(--muted);font-size:12px}
+  /* stages */
+  .stages{display:flex;flex-wrap:wrap;gap:0;margin:10px 0}
+  .stage{flex:1 1 120px;position:relative;text-align:center;padding:14px 8px 12px;color:#fff;font-size:13px;font-weight:500}
+  .stage .n{display:block;font-family:"Playfair Display",serif;font-size:22px}
+  .stage:first-child{border-radius:12px 0 0 12px}.stage:last-child{border-radius:0 12px 12px 0}
+  /* phases */
+  .phase{position:relative;padding-left:34px;margin-bottom:18px}
+  .phase::before{content:"";position:absolute;left:11px;top:30px;bottom:-22px;width:2px;background:var(--dusty-rose)}
+  .phase:last-child::before{display:none}
+  .phase .dot{position:absolute;left:0;top:4px;width:24px;height:24px;border-radius:50%;background:var(--plum);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:600}
+  .phase h3{margin:0 0 6px}
+  .qs li{margin:8px 0}
+  pre.wf{background:#fff;border:1px solid #f0dbe3;border-radius:12px;padding:16px 18px;font-family:Consolas,"Courier New",monospace;font-size:12.5px;line-height:1.45;color:var(--plum-dark);overflow-x:auto;margin:8px 0 18px;box-shadow:0 2px 10px rgba(123,45,79,.06)}
+  .wf-title{font-weight:600;color:var(--plum);margin:18px 0 4px}
+  footer{margin-top:60px;color:var(--muted);font-size:13px;text-align:center}
+  @media (max-width:860px){.side{position:static;width:auto}.side nav{flex-direction:row;flex-wrap:wrap}main{margin-left:0;padding:24px 18px}}
+  @media print{.side{display:none}main{margin:0;padding:0;max-width:none}section{break-inside:avoid-page}.hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}th,.chip,.stage{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <div class="brand">Reejh Closet<small>Build Plan</small><div class="gold-line"></div></div>
+  <nav>
+    <a href="#needs">1. Requirements</a>
+    <a href="#stack">2. Tech Stack</a>
+    <a href="#theme">3. Theme</a>
+    <a href="#data">4. Data Model</a>
+    <a href="#perm">5. Permissions</a>
+    <a href="#screens">6. Screens</a>
+    <a href="#phases">7. Phases</a>
+    <a href="#nfr">8. Checklist</a>
+    <a href="#questions">9. Open Questions</a>
+    <a href="#layout">10. App Layout</a>
+    <a href="#db">11. Database</a>
+  </nav>
+</aside>
+
+<main>
+
+<div class="hero">
+  <h1>Reejh Closet — Boutique Management System</h1>
+  <p>A private staff system for lead and order tracking, measurements, and fabric &amp; lace stock. It's a CRM, not a public shop.</p>
+  <div class="meta">
+    <div><b>Domain</b>reejhcloset.com · active · expires 2027-12-18</div>
+    <div><b>System URL</b>app.reejhcloset.com</div>
+    <div><b>Hosting</b>Not purchased yet</div>
+    <div><b>Sources</b>Requirements PDF, CRM notes, WhatsApp text, 3 screenshots</div>
+  </div>
+</div>
+
+<div class="warn"><b>Not reviewed:</b> the three WhatsApp voice notes (<code>.ogg</code>, 18 Dec 2026). They couldn't be transcribed on this machine, so any requirements in them are missing from this plan.</div>
+
+<!-- 1 -->
+<section id="needs">
+<h2>1. What the boutique needs</h2>
+<table>
+<tr><th style="width:190px">Area</th><th>Requirement summary</th></tr>
+<tr><td><b>Access</b></td><td>Owner (full) · Manager (day-to-day work, can't delete permanently) · Staff/User (view and update leads, <b>no stock visibility</b>)</td></tr>
+<tr><td><b>Search</b></td><td>By Lead Number (LS-xxxx), customer name or phone. Results show the customer and all their leads.</td></tr>
+<tr><td><b>Leads / Orders</b></td><td>Auto LS number, customer, phone, city, enquiry / confirmation / delivery dates, order type, package items, notes, assigned manager</td></tr>
+<tr><td><b>Order types</b></td><td>
+  <span class="tag">Lehenga</span><span class="tag">Salwar suit</span><span class="tag">Sharara</span><span class="tag">Garara</span><span class="tag">Anarkali</span><span class="tag">Co-ord set</span><span class="tag">Pant Palazzo</span><span class="tag">Kurti</span><span class="tag">Others (custom type)</span><span class="tag">Special items (custom type)</span><br>
+  <b>Adult</b> and <b>Kids</b> collections. The Owner can add more types.</td></tr>
+<tr><td><b>Measurements (inches)</b></td><td>The boutique's own fields for Shirt / Bottom / Dupatta (see §4.3), Yes/No toggles, style text and a long free-text "Specifications" box per piece. The Owner can add custom fields.</td></tr>
+<tr><td><b>Colours</b></td><td>Name and code for each piece of a 3-piece suit (Shirt, Bottom, Dupatta), plus a contrast colour and notes</td></tr>
+<tr><td><b>Fabric / lining on order</b></td><td>Fabric type and metres, lining type and metres, laces. All linked to stock.</td></tr>
+<tr><td><b>Production stages</b></td><td>7 stages, <b>with a date recorded at each stage</b> (see below)</td></tr>
+<tr><td><b>Stock</b></td><td>Fabric and lace lists (the Owner adds or removes types and categories), in metres or pieces. Opening stock, additions, use, returns and adjustments update available stock automatically. Daily record, totals and low-stock alerts.</td></tr>
+<tr><td><b>History</b></td><td>Customer order history. <b>"Reuse as new lead"</b> copies measurements, colours and design into a new lead that can be edited (Owner and Manager).</td></tr>
+<tr><td><b>Print / Export</b></td><td>Lead sheet (with measurements), order details, measurement sheet, design sheet, fabric sheet, lace sheet, daily and full stock reports. All as PDF or print; stock sheets also in <b>Excel</b>.</td></tr>
+<tr><td><b>Audit</b></td><td>Who changed what and when. Deleting only hides a record, and only the Owner can delete permanently. Every stock movement is logged.</td></tr>
+<tr><td><b>Alerts</b></td><td>Low stock · delivery date approaching or overdue</td></tr>
+</table>
+
+<h3>Production stages</h3>
+<div class="stages">
+  <div class="stage" style="background:#E7B4C3;color:#5A1F3A"><span class="n">1</span>Fabric Selection</div>
+  <div class="stage" style="background:#D98AA3"><span class="n">2</span>Dye</div>
+  <div class="stage" style="background:#C2577A"><span class="n">3</span>Hand / Machine Work</div>
+  <div class="stage" style="background:#A8436A"><span class="n">4</span>Lining &amp; Laces</div>
+  <div class="stage" style="background:#8E365B"><span class="n">5</span>Stitching (Tailor)</div>
+  <div class="stage" style="background:#7B2D4F"><span class="n">6</span>Final Check</div>
+  <div class="stage" style="background:#5A1F3A"><span class="n">7</span>Shipping + Tracking ID</div>
+</div>
+
+<h3>Where the documents disagree (needs client confirmation)</h3>
+<div class="grid2">
+  <div class="card"><h3>Roles</h3>The text file lists 3 roles (Owner / Manager / User); the PDF lists 2.<br><b>→ Build 3 roles.</b> The permission table makes it easy to drop "User".</div>
+  <div class="card"><h3>Manager scope</h3>The PDF says "assigned leads"; the text file says "any lead".<br><b>→ Managers see all leads</b>, with an "assigned to" filter.</div>
+  <div class="card"><h3>Measurement list</h3>The PDF has a generic list; the text file and phone notes use the boutique's real terms (teera, ghera, kamar, silaye, assan, ponche…).<br><b>→ The boutique's list comes first.</b> PDF-only fields are added as optional.</div>
+  <div class="card"><h3>Bottom type options</h3>The text file has Heavy / Simple / Straight; the phone note has Heavy, Medium, Straight, Farshi, Pant Palazzo, Sharara, Garara.<br><b>→ One dropdown with both lists merged</b>, which the Owner can edit.</div>
+</div>
+</section>
+
+<!-- 2 -->
+<section id="stack">
+<h2>2. Tech stack</h2>
+<p>The same setup as the existing yourdiningclub project.</p>
+<table>
+<tr><th>Layer</th><th>Choice</th><th>Why</th></tr>
+<tr><td><b>Backend</b></td><td>PHP 8.2 REST API (same pattern: controllers, <code>JwtAuth</code> login, <code>Response</code> helper)</td><td>The team already knows it, and PHP hosting is cheap</td></tr>
+<tr><td><b>Database</b></td><td>MySQL 8 / MariaDB (InnoDB, utf8mb4)</td><td>Related records, plus transactions to keep stock and LS numbers correct</td></tr>
+<tr><td><b>Frontend</b></td><td>Installable PWA (vanilla JS, mobile-first)</td><td>Staff can use phones and tablets in the workshop, and a desktop at the counter</td></tr>
+<tr><td><b>PDF</b></td><td>mPDF or Dompdf (server) + print stylesheet</td><td>Branded lead sheets and reports</td></tr>
+<tr><td><b>Excel</b></td><td>PhpSpreadsheet (.xlsx), CSV as a fallback</td><td>The requirements ask for stock sheets in Excel</td></tr>
+<tr><td><b>Hosting</b></td><td><code>app.reejhcloset.com</code> for the system; <code>reejhcloset.com</code> for a simple branded page now, maybe a shop later</td><td>Keeps the staff system separate from any public site</td></tr>
+<tr><td><b>Security</b></td><td>HTTPS (Let's Encrypt), bcrypt passwords, short-lived login tokens with refresh, role checks on the server for every request, daily database backup</td><td></td></tr>
+</table>
+</section>
+
+<!-- 3 -->
+<section id="theme">
+<h2>3. Theme: a women's boutique palette</h2>
+<p>Soft, feminine and premium. It picks up the wine and blush colours already used in the requirements PDF.</p>
+<div class="swatches">
+  <div class="sw"><div class="chip" style="background:#7B2D4F"></div><div class="t"><b>Plum · primary</b><span>#7B2D4F · header, buttons, headings</span></div></div>
+  <div class="sw"><div class="chip" style="background:#5A1F3A"></div><div class="t"><b>Plum Dark</b><span>#5A1F3A · hover, sidebar</span></div></div>
+  <div class="sw"><div class="chip" style="background:#C2577A"></div><div class="t"><b>Rose · accent</b><span>#C2577A · highlights, badges</span></div></div>
+  <div class="sw"><div class="chip" style="background:#E7B4C3"></div><div class="t"><b>Dusty Rose</b><span>#E7B4C3 · borders, chips</span></div></div>
+  <div class="sw"><div class="chip" style="background:#F8E8EE"></div><div class="t"><b>Blush</b><span>#F8E8EE · cards, panels</span></div></div>
+  <div class="sw"><div class="chip" style="background:#FFF9F7;border-bottom:1px solid #f0dbe3"></div><div class="t"><b>Ivory · background</b><span>#FFF9F7 · page</span></div></div>
+  <div class="sw"><div class="chip" style="background:#C9A24B"></div><div class="t"><b>Gold</b><span>#C9A24B · logo, premium accents</span></div></div>
+  <div class="sw"><div class="chip" style="background:#3A2530"></div><div class="t"><b>Ink · text</b><span>#3A2530 · body text</span></div></div>
+  <div class="sw"><div class="chip" style="background:#6F9E84"></div><div class="t"><b>Sage · success</b><span>#6F9E84 · stage done</span></div></div>
+  <div class="sw"><div class="chip" style="background:#D98C2B"></div><div class="t"><b>Amber · warning</b><span>#D98C2B · low stock, delivery soon</span></div></div>
+  <div class="sw"><div class="chip" style="background:#B3261E"></div><div class="t"><b>Danger</b><span>#B3261E · overdue, delete</span></div></div>
+</div>
+<div class="grid2" style="margin-top:16px">
+  <div class="card"><h3>Typography</h3><span style="font-family:'Playfair Display',serif;font-size:22px;color:var(--plum)">Playfair Display</span> for headings and the logo wordmark<br><span style="font-size:16px">Poppins / Inter</span> for the interface. Add a font with Gurmukhi support in case staff type in Punjabi.</div>
+  <div class="card"><h3>Look &amp; feel</h3>Rounded cards (12px), soft shadows, thin rose dividers, a light floral watermark on the login page and print headers, and the Reejh Closet floral logo. Print sheets stay mostly white with plum headings to save ink.</div>
+</div>
+</section>
+
+<!-- 4 -->
+<section id="data">
+<h2>4. Data model</h2>
+<div class="grid2">
+  <div class="card"><h3>4.1 People &amp; access</h3><ul>
+    <li><code>users</code>: name, phone, email, password_hash, role, is_active, last_login</li>
+    <li><code>roles</code> + <code>role_permissions</code>: the Owner can switch individual Manager and Staff permissions on or off</li>
+    <li><code>audit_log</code>: user, record, action, old and new values, IP, time</li>
+  </ul></div>
+  <div class="card"><h3>4.2 Customers &amp; leads</h3><ul>
+    <li><code>customers</code>: name, <b>unique phone</b> (stops duplicates), city, address, notes, deleted_at</li>
+    <li><code>collections</code> (Adult/Kids) and <code>product_categories</code>, which the Owner can edit</li>
+    <li><code>leads</code>: <b>lead_no</b> <code>LS-0001</code>, customer, category, custom type, package items, dates, shipping city, status, current stage, assigned to, notes, copied_from_lead_id</li>
+    <li><code>lead_materials</code>: fabric, lining and lace per piece (these reserve stock)</li>
+    <li><code>lead_colors</code>: shirt / bottom / dupatta / contrast, each with name, code and description</li>
+    <li><code>lead_specs</code>: long specification text and design details per piece</li>
+    <li><code>lead_attachments</code>: reference photos (suggested extra)</li>
+  </ul>
+  <div class="note" style="margin-bottom:0">LS numbers are created inside a database transaction using a counter table, so no number is ever repeated. Status: Enquiry → Confirmed → In Production → Ready → Shipped / Delivered, or Cancelled.</div></div>
+</div>
+
+<h3>4.3 Measurements (the Owner can add fields)</h3>
+<p>Stored as a list of field definitions (<code>measurement_fields</code>: section, label, input type, options, sort order) plus the values for each lead (<code>lead_measurements</code>). The Owner can add fields without any code change, Kids orders use the same form, and copying an old order is a simple copy of its values.</p>
+<div class="grid3">
+  <div class="card"><h3>Shirt</h3>
+    <span class="tag">Length</span><span class="tag">Teera</span><span class="tag">Ghera</span><span class="tag">Chest</span><span class="tag">Kamar</span><span class="tag">Hip</span><span class="tag">Silaye</span><span class="tag">Shoulder</span><span class="tag">Bicep</span><span class="tag">Arm Length</span><span class="tag">Arm Width</span><span class="tag">Arm Style ✎</span><span class="tag">Front Neck</span><span class="tag">Front Neck Style ✎</span><span class="tag">Back Neck</span><span class="tag">Back Neck Style ✎</span><span class="tag">Zip Y/N</span><span class="tag">Plates Y/N</span><span class="tag">Finishing Patti / Piping Y/N</span><span class="tag">Lace Y/N</span><span class="tag">Latkan Y/N</span><span class="tag">Specifications ¶</span></div>
+  <div class="card"><h3>Bottom</h3>
+    <span class="tag">Bottom Type ▾</span><span class="tag">Length</span><span class="tag">Belt</span><span class="tag">Assan</span><span class="tag">Thigh</span><span class="tag">Garara Frills</span><span class="tag">Lehenga / Sharara Flair</span><span class="tag">Ponche Style ✎</span><span class="tag">Ponche Length</span><span class="tag">Ponche Width</span><span class="tag">Elastic / Nala</span><span class="tag">Lace Y/N</span><span class="tag">Finishing Patti Y/N</span><span class="tag">Specifications ¶</span></div>
+  <div class="card"><h3>Dupatta</h3>
+    <span class="tag">Length</span><span class="tag">Dye Style ✎</span><span class="tag">Lace Y/N</span><span class="tag">Finishing Patti Y/N</span><span class="tag">Latkan Y/N</span><span class="tag">Specifications ¶</span>
+    <h3 style="margin-top:16px">Optional (from the PDF)</h3>
+    <span class="tag">Armhole</span><span class="tag">Salwar Length</span><span class="tag">Pant Length</span><span class="tag">Palazzo Length</span></div>
+</div>
+<p style="font-size:13px;color:var(--muted)">✎ short text · ¶ long text (100+ words) · ▾ dropdown · all other fields are numbers in inches</p>
+
+<div class="grid2">
+  <div class="card"><h3>4.4 Production stages</h3><ul>
+    <li><code>stages</code>: the 7 stages, which the Owner can edit</li>
+    <li><code>lead_stages</code>: status, start and finish dates, who updated it, notes, and the tracking number (Shipping)</li>
+  </ul></div>
+  <div class="card"><h3>4.5 Inventory (one system for fabric and lace)</h3><ul>
+    <li><code>material_categories</code> and <code>materials</code>: fabric or lace, name, category, unit (metre/piece), low-stock level</li>
+    <li>Starting fabrics: Crepe Silk, Georgette, Cotton, Raw Silk, Gabardine Silk, Pashmina, Velvet</li>
+    <li><code>stock_transactions</code>: a record of every stock movement that is only ever added to. Types: OPENING · PURCHASE · RESERVE · UNRESERVE · USE · RETURN · ADJUST · REMOVE, each with the related lead and the user</li>
+    <li><code>stock_daily</code>: a daily stock snapshot saved automatically each night</li>
+  </ul>
+  <div class="note" style="margin-bottom:0"><b>Available</b> = Opening + Added + Returned − Used − Removed (± adjustments)<br><b>Free</b> = Available − Reserved</div></div>
+</div>
+</section>
+
+<!-- 5 -->
+<section id="perm">
+<h2>5. Permissions</h2>
+<table>
+<tr><th>Action</th><th class="c">Owner</th><th class="c">Manager</th><th class="c">Staff</th></tr>
+<tr><td>View and search leads and customers</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+<tr><td>Create a lead or customer</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c q">? confirm</td></tr>
+<tr><td>Update a lead, measurements, stages, delivery date</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+<tr><td>Reuse an old order as a new lead</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">✕</td></tr>
+<tr><td>Hide (soft-delete) or cancel a lead</td><td class="c yes">✓</td><td class="c no">✕</td><td class="c no">✕</td></tr>
+<tr><td>Permanently delete or restore anything</td><td class="c yes">✓</td><td class="c no">✕</td><td class="c no">✕</td></tr>
+<tr><td>View stock sheets</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">✕</td></tr>
+<tr><td>Record stock use or add stock</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">✕</td></tr>
+<tr><td>Manage fabric and lace types, categories, product categories, measurement fields, stages</td><td class="c yes">✓</td><td class="c no">✕</td><td class="c no">✕</td></tr>
+<tr><td>Adjust stock or edit stock history</td><td class="c yes">✓</td><td class="c no">✕</td><td class="c no">✕</td></tr>
+<tr><td>Reports and exports</td><td class="c yes">✓</td><td class="c yes">Permitted ones</td><td class="c">Lead print only</td></tr>
+<tr><td>Manage users and permissions; view the audit log</td><td class="c yes">✓</td><td class="c no">✕</td><td class="c no">✕</td></tr>
+</table>
+<div class="note">Stock data is blocked on the server for Staff, not just hidden on screen.</div>
+</section>
+
+<!-- 6 -->
+<section id="screens">
+<h2>6. Screens</h2>
+<div class="grid3">
+  <div class="card"><h3>Login</h3>Branded, with a "remember this device" option</div>
+  <div class="card"><h3>Dashboard</h3>Deliveries today and this week, overdue orders, leads at each stage, low stock, quick search, a New Lead button. The Owner also sees stock totals.</div>
+  <div class="card"><h3>Search bar</h3>Always visible. Search by LS number, name or phone to open the customer card and their leads.</div>
+  <div class="card"><h3>Leads list</h3>Filter by stage, status, category, Adult/Kids, delivery dates or assigned person. Rows are coloured by how soon delivery is due.</div>
+  <div class="card"><h3>Lead detail</h3>Tabs: Order Info · Measurements · Colours · Fabric &amp; Lace · Specs &amp; Photos · Stages · History. Large touch-friendly inputs and a number pad for inches.</div>
+  <div class="card"><h3>Customer profile</h3>All previous orders, the latest measurements, and a <b>"Create new lead from this order"</b> button</div>
+  <div class="card"><h3>Fabric and lace stock</h3>Stock sheet table with Add / Use / Return / Adjust actions, the movement history for each item, and Excel / PDF / Print</div>
+  <div class="card"><h3>Reports</h3>Daily stock report, full stock report, deliveries by date, orders by category and stage</div>
+  <div class="card"><h3>Settings (Owner)</h3>Categories, measurement fields, stages, fabric and lace categories, users and permissions, low-stock levels, lead number prefix</div>
+  <div class="card"><h3>Deleted items &amp; audit log</h3>Owner only. Restore hidden records and see every change.</div>
+</div>
+<div class="note"><b>Print templates:</b> a Lead Sheet for the tailor/karigar with the logo, LS number, customer, delivery date, category, all measurements, colours, fabric and lace, specifications, and a QR code that opens the lead. The workshop copy can hide the customer's phone and price. There are also measurement, design and stock sheets.</div>
+</section>
+
+<!-- 7 -->
+<section id="phases">
+<h2>7. Delivery phases</h2>
+<div class="phase"><div class="dot">0</div><h3>Setup</h3><ul>
+  <li>Buy hosting (PHP 8.2, MySQL, SSL, scheduled jobs) and point <code>app.reejhcloset.com</code> to it</li>
+  <li>Code repository, settings, database tables and starting data, login, roles, the base theme and layout, PWA icons from the logo</li></ul></div>
+<div class="phase"><div class="dot">1</div><h3>Leads (first version the boutique can use)</h3><ul>
+  <li>Customers (with a duplicate check) and leads with auto LS numbers, Adult/Kids order types and custom types</li>
+  <li>Measurements form, colours, specifications</li>
+  <li>7-stage tracker with dates and the shipping tracking ID</li>
+  <li>Search bar, leads list and filters, Lead Sheet print and PDF</li></ul></div>
+<div class="phase"><div class="dot">2</div><h3>Stock</h3><ul>
+  <li>Fabric and lace lists and categories (Owner can add, edit and delete)</li>
+  <li>Stock movement records with automatic available stock</li>
+  <li>Link orders to stock: reserve fabric for a lead, mark it used at stage 1 or 4, release it if the order is cancelled</li>
+  <li>Stock sheets with Excel and PDF export, stock totals on the dashboard, low-stock alerts</li></ul></div>
+<div class="phase"><div class="dot">3</div><h3>History, reports &amp; controls</h3><ul>
+  <li>Customer order history and "reuse as new lead"</li>
+  <li>Alerts for deliveries that are close or overdue</li>
+  <li>Nightly stock snapshot, daily and full stock reports</li>
+  <li>Audit log, deleted items, Owner permission settings, screen for adding measurement fields</li></ul></div>
+<div class="phase"><div class="dot">4</div><h3>Go-live</h3><ul>
+  <li>Import existing customers and stock from an Excel template</li>
+  <li>Owner and Manager test on real orders, then fixes</li>
+  <li>Staff training (short Punjabi/Hindi walkthrough), check backups work, launch</li></ul></div>
+<div class="card"><b>Possible later additions:</b> WhatsApp order-status messages to customers · tracking payments and advances · assigning work to karigars/tailors with a wages report · Punjabi interface · public catalogue on reejhcloset.com</div>
+</section>
+
+<!-- 8 -->
+<section id="nfr">
+<h2>8. Technical checklist</h2>
+<div class="card"><ul>
+  <li>Every permission is checked on the server, and Staff never receive stock data</li>
+  <li>LS numbers and stock movements are saved in transactions; stock can't go negative unless the Owner overrides it</li>
+  <li>Deleting only hides a record (<code>deleted_at</code>); only the Owner can delete permanently, and that is logged</li>
+  <li><code>created_by</code>, <code>updated_by</code> and timestamps on every table, in Indian time (<code>Asia/Kolkata</code>)</li>
+  <li>Mobile-first and works on low-end Android phones; offline viewing of recent leads is optional</li>
+  <li>Nightly database backup stored off the server, with uploaded photos backed up too</li>
+</ul></div>
+</section>
+
+<!-- 9 -->
+<section id="questions">
+<h2>9. Open questions for the client</h2>
+<div class="card"><ol class="qs">
+  <li>Keep the 3rd <b>Staff/User</b> role? Can Staff create leads, or only update them?</li>
+  <li>Should Managers see <b>all</b> leads, or only the ones assigned to them?</li>
+  <li>Lead number format: <code>LS-0001</code>, or <code>LS-2026-0001</code> (starts again each year)?</li>
+  <li>Should we track <b>price, advance and balance</b>? It's not in the docs, but boutiques usually need it.</li>
+  <li>When does reserved fabric count as "used": at Fabric Selection (stage 1) or Lining &amp; Laces (stage 4)?</li>
+  <li>Is lace measured in metres only, or also in pieces or bundles?</li>
+  <li>Do Kids orders need their own measurement fields, or the same ones as adults?</li>
+  <li>The final list of fabric and lace types and categories, and the low-stock level for each</li>
+  <li>Is there existing data to import (an old register or Excel file)?</li>
+  <li>What do the three WhatsApp voice notes say? They haven't been transcribed yet.</li>
+  <li>High-resolution logo files, and a preferred hosting provider</li>
+</ol></div>
+</section>
+
+<!-- 10 -->
+<section id="layout">
+<h2>10. App layout</h2>
+
+<h3>10.1 Project folders</h3>
+<pre class="wf">d:\boutique\
+├── api\                      PHP 8.2 REST API → api.reejhcloset.com (or app.reejhcloset.com/api)
+│   ├── index.php             router: /api/{resource}/{id}/{action}
+│   ├── config.php            reads .env (DB, JWT secret) — no passwords in code
+│   ├── db.php  JwtAuth.php  Response.php
+│   ├── middleware\           Auth.php (JWT), Can.php (permission check), RateLimit.php
+│   ├── controllers\          Auth, Users, Customers, Leads, LeadStages, Measurements,
+│   │                         Materials, Stock, Reports, Settings, Notifications, Audit, Print
+│   ├── services\             LeadService (reuse/copy), StockService (reserve/use/return),
+│   │                         AuditService, AlertService, PdfService, ExcelService
+│   ├── templates\print\      lead-sheet.php, measurement-sheet.php, stock-sheet.php …
+│   └── cron\                 daily.php → sp_snapshot_stock + low-stock + delivery alerts
+├── app\                      PWA → app.reejhcloset.com
+│   ├── index.html  manifest.json  sw.js
+│   ├── css\                  theme.css (colour tokens), layout.css, print.css
+│   ├── js\
+│   │   ├── api.js  auth.js  router.js  store.js  perms.js
+│   │   ├── components\       search-bar, stage-tracker, measurement-form, stock-table, modal, toast
+│   │   └── pages\            dashboard, leads, lead-form, lead-view, customers, customer-view,
+│   │                         stock, stock-item, reports, settings, users, audit, login
+│   └── img\                  logo, icons, floral watermark
+├── database\                 schema.sql, seed.sql, migrations\
+├── uploads\                  reference photos (outside web root on the server)
+└── docs\                     requirements from the client</pre>
+
+<h3>10.2 Screen shell</h3>
+<p>Desktop and tablet get a plum sidebar and a top bar with the global search. Phones get a top search bar and a bottom tab bar with a large central <b>＋ New Lead</b> button. Menu items show only if the user's role allows them, so Staff never see Stock.</p>
+<div class="grid2">
+<div><div class="wf-title">Desktop / tablet</div>
+<pre class="wf">┌──────────────┬─────────────────────────────────────────────┐
+│ ❀ REEJH      │ 🔍 Search LS no. / name / phone    [＋ New] 🔔 👤│
+│   CLOSET     ├─────────────────────────────────────────────┤
+│              │                                             │
+│ ▣ Dashboard  │                                             │
+│ ☰ Leads      │              PAGE CONTENT                   │
+│ 👥 Customers │                                             │
+│ ✂ Fabric     │                                             │
+│ ❦ Lace       │                                             │
+│ 📊 Reports   │                                             │
+│ ⚙ Settings   │                                             │
+│   (Owner)    │                                             │
+└──────────────┴─────────────────────────────────────────────┘</pre></div>
+<div><div class="wf-title">Phone</div>
+<pre class="wf">┌───────────────────────────┐
+│ ❀ Reejh   🔍 Search…   🔔 │
+├───────────────────────────┤
+│                           │
+│       PAGE CONTENT        │
+│   (cards, not tables)     │
+│                           │
+├───────────────────────────┤
+│ ▣Home ☰Leads (＋) ✂Stock ⋯│
+└───────────────────────────┘</pre></div>
+</div>
+
+<h3>10.3 Key screens</h3>
+<div class="wf-title">Dashboard</div>
+<pre class="wf">┌ Due today 3 ┐┌ Due this week 11 ┐┌ Overdue 2 ┐┌ Open leads 38 ┐┌ Low stock 4 ┐   ← tap to filter
+┌──────────── Production pipeline ───────────────────────────────────────────────┐
+│ Fabric 6 │ Dye 4 │ Work 9 │ Lining 3 │ Stitching 8 │ Final 2 │ Shipping 6     │
+└────────────────────────────────────────────────────────────────────────────────┘
+┌ Upcoming deliveries ───────────────────────┐┌ Low stock (Owner/Manager) ─────┐
+│ LS-0142  Simran K.  Lehenga   20 Dec  Dye  ││ Georgette  Pink   3.5 m ⚠       │
+│ LS-0139  Harleen    Sharara   21 Dec  Work ││ Gota lace  Gold   2 pcs ⚠       │
+└────────────────────────────────────────────┘└─────────────────────────────────┘</pre>
+
+<div class="wf-title">Leads list</div>
+<pre class="wf">[Status ▾] [Stage ▾] [Category ▾] [Adult|Kids] [Delivery from–to] [Assigned ▾]   ⤓ Export
+┌─────────┬──────────────┬──────────┬──────────┬────────────┬─────────────┬────────┐
+│ LS no.  │ Customer     │ Category │ Delivery │ Stage      │ Assigned    │        │
+├─────────┼──────────────┼──────────┼──────────┼────────────┼─────────────┼────────┤
+│ LS-0142 │ Simran Kaur  │ Lehenga  │ 🟠 20 Dec│ ●●○○○○○ Dye│ Manager A   │ 👁 🖨  │
+│ LS-0137 │ Navneet      │ Kurti    │ 🔴 17 Dec│ ●●●●●○○    │ Manager B   │ 👁 🖨  │
+└─────────┴──────────────┴──────────┴──────────┴────────────┴─────────────┴────────┘
+   🔴 overdue  🟠 due within 3 days  (phone: each row becomes a card)</pre>
+
+<div class="wf-title">New / edit lead (step-by-step on a phone, tabs on desktop)</div>
+<pre class="wf">LS-0143 (auto)   Customer: [ search phone/name… ▾ ] [＋ new]   ↺ Copy from previous order
+┌ 1 Order ┬ 2 Measurements ┬ 3 Colours ┬ 4 Fabric &amp; Lace ┬ 5 Design &amp; Photos ┐
+│ Collection (Adult|Kids)  Category [Lehenga ▾]  Type [only for Others/Special] │
+│ Enquiry date  Order date  Delivery date  Shipping city  Package items         │
+│ Measurements → sub-tabs  [ Shirt | Bottom | Dupatta | Other ]                 │
+│   Length [ 42 ]  Teera [ 15 ]  Ghera [ 48 ]  Chest [ 36 ] …   (number pad)    │
+│   Zip (Yes|No)  Plates (Yes|No)  Lace (Yes|No)   Specifications [ long text ] │
+│ Colours → Shirt / Bottom / Dupatta / Contrast : name + code + note            │
+│ Fabric &amp; Lace → [Georgette ▾] 4 m  shirt   (free: 12.5 m)  ☐ Reserve now     │
+└───────────────────────────────────────────────────────── [Save draft] [Save] ┘</pre>
+
+<div class="wf-title">Lead detail</div>
+<pre class="wf">LS-0142 · Simran Kaur · 98xxxxxx21 · Ludhiana        Delivery 20 Dec (2 days)  [🖨 Print ▾] [✎ Edit]
+Stage tracker:  ✔Fabric 12 Dec ─ ✔Dye 14 Dec ─ ◉Work ─ ○Lining ─ ○Stitch ─ ○Final ─ ○Ship [tracking]
+               [ Mark "Hand/Machine Work" done ✓ ]   (asks for date + note; Shipping asks tracking no.)
+┌ Order ┬ Measurements ┬ Colours ┬ Fabric &amp; Lace ┬ Design ┬ Photos ┬ History ┐
+│ read-only summary cards; History = audit trail (who changed what &amp; when)   │
+└────────────────────────────────────────────────────────────────────────────┘</pre>
+
+<div class="grid2">
+<div><div class="wf-title">Customer profile</div>
+<pre class="wf">Simran Kaur · 98xxxxxx21 · Ludhiana   [✎]
+┌ Orders (5) ──────────────────────────┐
+│ LS-0142 Lehenga   Dec 2026  Work     │
+│ LS-0098 Anarkali  Aug 2026  ✔ Deliv. │ [↺ Reuse]
+│ LS-0051 Kurti     Mar 2026  ✔ Deliv. │ [↺ Reuse]
+└──────────────────────────────────────┘
+Latest measurements ▸   Colours used ▸</pre></div>
+<div><div class="wf-title">Fabric / Lace stock sheet</div>
+<pre class="wf">[Category ▾] [Low only ☐]  ⤓Excel ⤓PDF 🖨  [＋ Type]
+Name      Cat   Unit Total Used Resv Free  Updated
+Georgette Geo   m    30    26   4    0 ⚠  19 Dec
+Raw Silk  Silk  m    45    12   0    33   18 Dec
+Row ▸ [＋ Add] [− Use] [↩ Return] [± Adjust*]
+      ledger: date · type · qty · LS · user
+                         * Owner only</pre></div>
+</div>
+
+<div class="wf-title">Printed lead sheet (A4 / A5 workshop copy)</div>
+<pre class="wf">┌──────────────────────────────────────────────────────────────┐
+│ ❀ REEJH CLOSET                        LS-0142        [QR]    │
+│ Customer: Simran Kaur   Delivery: 20 Dec 2026   Lehenga      │
+├───────────── SHIRT ─────────┬──────── BOTTOM ───┬─ DUPATTA ──┤
+│ Length 42  Teera 15         │ Type  Heavy       │ Length 2.5m│
+│ Ghera 48   Chest 36 …       │ Length 40  Belt 2 │ Dye: Ombre │
+│ Zip ✓ Plates ✗ Lace ✓       │ Elastic  Lace ✓   │ Latkan ✓   │
+├─────────────────────────────┴───────────────────┴────────────┤
+│ Colours: Shirt Rani Pink #214 · Bottom Gold #88 · Dupatta …  │
+│ Fabric: Georgette 4 m · Lining: Santoon 3 m · Lace: Gota 6 m │
+│ Specifications / instructions ……………………………………………………        │
+└──────────────────────────────────────────────────────────────┘</pre>
+
+<h3>10.4 Main API endpoints</h3>
+<table>
+<tr><th>Area</th><th>Endpoints</th></tr>
+<tr><td>Auth</td><td><code>POST /auth/login</code> <code>/auth/refresh</code> <code>/auth/logout</code> <code>/auth/change-password</code> <code>GET /me</code></td></tr>
+<tr><td>Search</td><td><code>GET /search?q=</code> (LS no. / name / phone)</td></tr>
+<tr><td>Customers</td><td><code>GET/POST /customers</code> <code>GET/PUT/DELETE /customers/{id}</code> <code>GET /customers/{id}/leads</code></td></tr>
+<tr><td>Leads</td><td><code>GET/POST /leads</code> <code>GET/PUT/DELETE /leads/{id}</code> <code>POST /leads/{id}/reuse</code> <code>PUT /leads/{id}/measurements</code> <code>/colors</code> <code>/design</code> <code>POST /leads/{id}/attachments</code></td></tr>
+<tr><td>Stages</td><td><code>PUT /leads/{id}/stages/{stageId}</code> (status, date, note, tracking no.)</td></tr>
+<tr><td>Stock</td><td><code>GET /materials?kind=fabric|lace</code> <code>POST/PUT/DELETE /materials/{id}</code> <code>GET /materials/{id}/ledger</code> <code>POST /stock/transactions</code> <code>POST /stock/transactions/{id}/void</code> <code>POST /leads/{id}/materials</code> (reserve / use / return)</td></tr>
+<tr><td>Reports / print</td><td><code>GET /reports/dashboard</code> <code>/reports/stock-daily?date=</code> <code>/reports/stock</code> <code>/reports/deliveries</code> · <code>GET /print/lead/{id}.pdf</code> <code>/print/stock/{kind}.pdf|.xlsx</code></td></tr>
+<tr><td>Settings / admin</td><td><code>/categories</code> <code>/measurement-fields</code> <code>/stages</code> <code>/material-categories</code> <code>/users</code> <code>/roles/{id}/permissions</code> <code>/settings</code> <code>/audit</code> <code>/trash</code> <code>/notifications</code></td></tr>
+</table>
+</section>
+
+<!-- 11 -->
+<section id="db">
+<h2>11. Database (created)</h2>
+<p>The <code>reejhcloset</code> database exists on the local MySQL 8.3 server (port 3399), built from <code>database/schema.sql</code> and <code>database/seed.sql</code>. It has 27 tables, 5 views, 4 triggers and 1 procedure.</p>
+<div class="grid2">
+<div class="card"><h3>Tables</h3>
+<b>Access:</b> roles, permissions, role_permissions, user_permissions, users, refresh_tokens<br>
+<b>System:</b> settings, counters, notifications, audit_log<br>
+<b>Catalogue:</b> collections, product_categories, stages, measurement_fields<br>
+<b>Orders:</b> customers, leads, lead_stages, lead_measurements, lead_colors, lead_design, lead_materials, lead_attachments, lead_payments<br>
+<b>Stock:</b> material_categories, materials, stock_transactions, stock_daily</div>
+<div class="card"><h3>Built-in automation</h3><ul>
+<li><b>New lead:</b> gets the next LS number (LS-0001…) and is placed at Fabric Selection</li>
+<li><b>After a new lead is saved:</b> its 7 stage rows are created</li>
+<li><b>Stock entries:</b> can't be edited or deleted, only voided</li>
+<li><code>sp_snapshot_stock(date)</code>: saves the daily stock snapshot (run nightly)</li>
+<li><b>Views:</b> <code>v_material_stock</code> (stock sheet), <code>v_low_stock</code>, <code>v_stock_totals</code>, <code>v_stock_daily_movement</code>, <code>v_leads</code> (with overdue / due-soon flags)</li></ul></div>
+</div>
+<div class="note"><b>Starting data:</b> 3 roles, 25 permissions, Adult and Kids with 10 categories each, the 7 stages, 47 measurement fields, 15 fabric and lace categories, and the 7 fabric types named in the docs (stock starts at 0). Owner login: <code>owner</code> / <code>Reejh@2026</code>, which must be changed on first login.</div>
+</section>
+
+<footer>Reejh Closet · Boutique Management System · Build Plan · December 2026</footer>
+</main>
+</body>
+</html>

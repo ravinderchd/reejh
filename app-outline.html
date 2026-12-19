@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reejh Closet — App Outline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --crimson-deep:#5E0B24; --crimson:#8E1838; --ruby:#B3204F; --rose:#D4587E;
+  --gold:#C9A24B; --gold-soft:#E6CB8B; --cream:#F7F1EA; --sand:#EDE4D8; --paper:#FFFCF8;
+  --ink:#2B1A1F; --muted:#86727A; --line:#E7DACD;
+  --sage:#5E8C6E; --amber:#C9822B; --red:#C0392B;
+  --serif:"Cormorant Garamond",Georgia,serif; --sans:Poppins,"Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--sand);color:var(--ink);font-size:14px;line-height:1.55}
+button{font-family:inherit;cursor:pointer}
+.serif{font-family:var(--serif)}
+.gold{color:var(--gold)}
+em.g{font-family:var(--serif);font-style:italic;color:var(--gold-soft)}
+
+/* ---------- outline switcher ---------- */
+.switch{position:sticky;top:0;z-index:50;background:var(--paper);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:10px 24px;flex-wrap:wrap}
+.switch .ttl{font-family:var(--serif);font-size:20px;color:var(--crimson);margin-right:14px;font-weight:600}
+.switch button{border:1px solid var(--line);background:#fff;border-radius:30px;padding:6px 14px;font-size:12.5px;color:var(--ink)}
+.switch button.on{background:var(--crimson);color:#fff;border-color:var(--crimson)}
+.wrap{max-width:1240px;margin:28px auto 60px;padding:0 24px}
+.caption{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:18px;display:flex;gap:16px;align-items:flex-start}
+.caption .num{font-family:var(--serif);font-size:34px;color:var(--gold);line-height:1}
+.caption h2{font-family:var(--serif);font-size:24px;color:var(--crimson);font-weight:600}
+.caption p{color:var(--muted);font-size:13px}
+.screen{display:none}.screen.on{display:block}
+.frame{border-radius:18px;overflow:hidden;box-shadow:0 20px 50px rgba(94,11,36,.18);background:var(--cream)}
+
+/* ---------- monogram ---------- */
+.mono{width:44px;height:44px;border:1px solid rgba(230,203,139,.8);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mono svg{width:24px;height:24px}
+.brand{display:flex;align-items:center;gap:12px;color:#fff}
+.brand .w{line-height:1}
+.brand .w i{font-family:var(--serif);font-style:italic;color:var(--gold-soft);font-size:17px;display:block}
+.brand .w b{font-weight:400;letter-spacing:5px;font-size:12.5px}
+
+/* ---------- app top bar (crimson) ---------- */
+.topbar{background:linear-gradient(100deg,var(--crimson-deep),var(--crimson) 55%,var(--ruby));padding:14px 26px;display:flex;align-items:center;gap:26px}
+.topbar nav{display:flex;gap:22px;margin-left:16px}
+.topbar nav a{color:#f4d9e1;font-size:11px;letter-spacing:2px;text-transform:uppercase;text-decoration:none;padding:4px 0;border-bottom:1px solid transparent}
+.topbar nav a.on{color:#fff;border-bottom-color:var(--gold)}
+.topbar .right{margin-left:auto;display:flex;gap:10px;align-items:center}
+.pill{border:1px solid rgba(255,255,255,.45);color:#fff;background:rgba(255,255,255,.06);border-radius:30px;padding:7px 8px 7px 16px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;display:inline-flex;align-items:center;gap:10px}
+.pill .dot{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--gold-soft),var(--gold));color:var(--crimson-deep);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;letter-spacing:0}
+.pill.solid{background:linear-gradient(90deg,var(--ruby),var(--rose));border-color:transparent}
+.search{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);border-radius:30px;color:#fff;padding:8px 16px;width:260px;font-size:12.5px}
+.search::placeholder{color:#efc9d5}
+.bell{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.4);color:#fff;display:flex;align-items:center;justify-content:center;position:relative;font-size:14px}
+.bell::after{content:"3";position:absolute;top:-4px;right:-4px;background:var(--gold);color:var(--crimson-deep);font-size:10px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600}
+
+/* ---------- hero band (stats strip like reference) ---------- */
+.band{background:linear-gradient(100deg,#6a0f2a,#9b1c42 60%,#b4285a);color:#fff;padding:26px 30px 24px;position:relative;border-top:1px solid rgba(255,255,255,.12)}
+.band h1{font-family:var(--serif);font-weight:500;font-size:40px;line-height:1.1}
+.band .sub{color:#f2cfda;font-size:13px;margin-top:4px}
+.stats{display:flex;gap:0;margin-top:22px;flex-wrap:wrap}
+.stat{flex:1 1 140px;border-left:1px solid rgba(255,255,255,.35);padding:2px 18px}
+.stat b{display:block;font-family:var(--serif);font-size:32px;font-weight:600;line-height:1.1}
+.stat span{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#f2cfda}
+.stat.warn b{color:var(--gold-soft)}
+.sparkle{position:absolute;color:rgba(255,255,255,.5);font-size:12px}
+
+/* ---------- content ---------- */
+.content{padding:24px 26px 30px;display:grid;gap:18px}
+.g2{display:grid;grid-template-columns:1.4fr 1fr;gap:18px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.panel h3{font-family:var(--serif);font-size:22px;color:var(--crimson);font-weight:600;display:flex;align-items:center;justify-content:space-between}
+.panel h3 small{font-family:var(--sans);font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;font-weight:400}
+.eyebrow{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.link{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ruby);text-decoration:none}
+
+/* pipeline */
+.pipe{display:flex;margin-top:14px;border-radius:12px;overflow:hidden}
+.pipe div{flex:1;padding:12px 8px;text-align:center;color:#fff;font-size:11.5px}
+.pipe b{display:block;font-family:var(--serif);font-size:26px;line-height:1}
+
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:500;font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);padding:10px 10px;border-bottom:1px solid var(--line)}
+td{padding:11px 10px;border-bottom:1px solid #f1e7dc}
+tr:hover td{background:#fbf5ef}
+.ls{font-family:var(--serif);font-weight:700;color:var(--crimson);font-size:15px}
+.chip{display:inline-block;border-radius:20px;padding:2px 10px;font-size:11px;border:1px solid var(--line);background:#fff}
+.chip.red{background:#fbe9e7;border-color:#f3c2bb;color:var(--red)}
+.chip.amber{background:#fbf0e1;border-color:#efd2a8;color:var(--amber)}
+.chip.green{background:#e8f2ec;border-color:#bcd8c6;color:var(--sage)}
+.chip.rose{background:#f9e6ec;border-color:#efc0cf;color:var(--ruby)}
+.dots{display:inline-flex;gap:3px;vertical-align:middle;margin-right:6px}
+.dots i{width:7px;height:7px;border-radius:50%;background:#ead9df}
+.dots i.d{background:var(--ruby)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.filters span{border:1px solid var(--line);background:#fff;border-radius:30px;padding:6px 14px;font-size:12px}
+.filters span.on{background:var(--crimson);color:#fff;border-color:var(--crimson)}
+.btn{border:none;border-radius:30px;padding:9px 18px;font-size:11.5px;letter-spacing:1.5px;text-transform:uppercase;background:linear-gradient(90deg,var(--crimson),var(--ruby));color:#fff}
+.btn.ghost{background:#fff;color:var(--crimson);border:1px solid var(--crimson)}
+.btn.gold{background:linear-gradient(90deg,var(--gold),var(--gold-soft));color:var(--crimson-deep)}
+
+/* stock cards (cream catalogue look) */
+.swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}
+.sw{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sw .img{height:110px;position:relative}
+.sw .img .tag{position:absolute;top:8px;left:8px}
+.sw .t{padding:10px 12px}
+.sw .t b{font-family:var(--serif);font-size:17px;display:block;color:var(--ink)}
+.sw .t span{font-size:11.5px;color:var(--muted)}
+.bar{height:5px;background:#f1e3e8;border-radius:5px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ruby),var(--rose))}
+.bar.low i{background:var(--amber)}
+
+/* lead detail */
+.lead-head{background:var(--paper);border-bottom:1px solid var(--line);padding:18px 26px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.lead-head .no{font-family:var(--serif);font-size:34px;color:var(--crimson);font-weight:700;line-height:1}
+.lead-head .who b{font-size:16px;display:block}
+.lead-head .who span{color:var(--muted);font-size:12.5px}
+.lead-head .r{margin-left:auto;display:flex;gap:8px}
+.tracker{display:flex;align-items:flex-start;margin:6px 0 2px}
+.st{flex:1;text-align:center;position:relative;font-size:11.5px;color:var(--muted)}
+.st::before{content:"";position:absolute;top:14px;left:-50%;width:100%;height:2px;background:#ead9df;z-index:0}
+.st:first-child::before{display:none}
+.st .c{width:30px;height:30px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;background:#fff;border:2px solid #ead9df;position:relative;z-index:1;font-size:12px;color:var(--muted)}
+.st.done .c{background:var(--ruby);border-color:var(--ruby);color:#fff}
+.st.done::before,.st.now::before{background:var(--ruby)}
+.st.now .c{border-color:var(--gold);color:var(--crimson);box-shadow:0 0 0 5px rgba(201,162,75,.2)}
+.st.now{color:var(--crimson);font-weight:500}
+.st small{display:block;font-size:10.5px;color:var(--muted);font-weight:400}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tabs span{padding:9px 16px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);border-bottom:2px solid transparent}
+.tabs span.on{color:var(--crimson);border-bottom-color:var(--gold)}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mf{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff}
+.mf label{display:block;font-size:10.5px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+.mf b{font-family:var(--serif);font-size:20px;color:var(--ink)}
+.mf b small{font-family:var(--sans);font-size:11px;color:var(--muted);font-weight:400}
+.yn{display:inline-flex;border:1px solid var(--line);border-radius:20px;overflow:hidden;margin-top:3px}
+.yn i{font-style:normal;font-size:11px;padding:2px 10px}
+.yn i.y{background:var(--ruby);color:#fff}
+.colors{display:flex;gap:10px;flex-wrap:wrap}
+.col{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:30px;padding:5px 14px 5px 5px;background:#fff;font-size:12.5px}
+.col i{width:26px;height:26px;border-radius:50%;display:block;border:1px solid rgba(0,0,0,.08)}
+.spec{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:#4a363d;font-size:13px}
+
+/* login */
+.login{min-height:600px;background:radial-gradient(ellipse at 30% 20%,#b4285a 0%,#8e1838 45%,#4d081d 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;position:relative;overflow:hidden}
+.login .ring{position:absolute;border:1px solid rgba(230,203,139,.18);border-radius:50%}
+.lband{width:100%;background:linear-gradient(100deg,rgba(94,11,36,.75),rgba(179,32,79,.55));border-top:1px solid rgba(255,255,255,.25);border-bottom:1px solid rgba(255,255,255,.25);padding:26px 0;text-align:center;margin-bottom:26px;backdrop-filter:blur(4px)}
+.lband .mono{width:76px;height:76px;margin:0 auto 10px}
+.lband .mono svg{width:40px;height:40px}
+.lband i{font-family:var(--serif);font-style:italic;font-size:34px;color:var(--gold-soft);display:block;line-height:1}
+.lband b{font-weight:300;letter-spacing:10px;font-size:22px}
+.lform{background:rgba(255,252,248,.96);color:var(--ink);border-radius:16px;padding:24px 26px;width:340px;box-shadow:0 20px 40px rgba(0,0,0,.25)}
+.lform h3{font-family:var(--serif);font-size:24px;color:var(--crimson);font-weight:600;margin-bottom:12px}
+.inp{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px;color:var(--muted);font-size:13px;background:#fff}
+.tagline{font-family:var(--serif);font-size:30px;margin-top:22px}
+.seal{position:absolute;right:60px;top:60px;width:96px;height:96px}
+
+/* print */
+.sheet{background:#fff;max-width:820px;margin:26px auto;border:1px solid var(--line);border-radius:6px;padding:28px 34px;box-shadow:0 8px 24px rgba(0,0,0,.06)}
+.sheet .sh{display:flex;align-items:center;gap:14px;border-bottom:2px solid var(--crimson);padding-bottom:12px}
+.sheet .sh .mono{border-color:var(--gold)}
+.sheet .sh .bn i{font-family:var(--serif);font-style:italic;color:var(--gold);font-size:16px;display:block;line-height:1}
+.sheet .sh .bn b{letter-spacing:5px;font-weight:500;color:var(--crimson)}
+.sheet .qr{margin-left:auto;text-align:right}
+.qrbox{width:58px;height:58px;background:repeating-linear-gradient(90deg,#2b1a1f 0 4px,#fff 4px 7px),repeating-linear-gradient(0deg,#2b1a1f 0 4px,#fff 4px 7px);background-blend-mode:multiply;border:3px solid #2b1a1f;display:inline-block}
+.sheet h4{font-family:var(--serif);color:var(--crimson);font-size:17px;border-bottom:1px solid var(--line);margin:14px 0 6px;padding-bottom:3px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 18px;font-size:12.5px}
+.kv span{color:var(--muted)}
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+
+/* mobile */
+.phones{display:flex;gap:30px;justify-content:center;flex-wrap:wrap;padding:30px 0}
+.phone{width:300px;height:620px;border-radius:42px;background:#1b1114;padding:11px;box-shadow:0 25px 50px rgba(0,0,0,.3)}
+.phone .scr{width:100%;height:100%;border-radius:32px;overflow:hidden;background:var(--cream);position:relative;display:flex;flex-direction:column}
+.phone .notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:90px;height:24px;border-radius:20px;background:#1b1114;z-index:3}
+.m-top{background:linear-gradient(120deg,var(--crimson-deep),var(--ruby));color:#fff;padding:42px 16px 16px}
+.m-top .row{display:flex;align-items:center;justify-content:space-between}
+.m-top .brand .mono{width:34px;height:34px}
+.m-search{margin-top:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);border-radius:30px;padding:8px 14px;font-size:12px;color:#f2cfda}
+.m-body{flex:1;overflow:hidden;padding:12px;display:flex;flex-direction:column;gap:10px}
+.m-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px}
+.m-card .ls{font-size:14px}
+.m-tabs{display:flex;justify-content:space-around;align-items:center;background:#fff;border-top:1px solid var(--line);padding:8px 6px 16px;font-size:10px;color:var(--muted);text-align:center}
+.m-tabs .fab{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,var(--crimson),var(--ruby));color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;margin-top:-26px;box-shadow:0 6px 14px rgba(142,24,56,.4)}
+.m-tabs .on{color:var(--crimson);font-weight:600}
+.m-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.m-stats div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.m-stats b{font-family:var(--serif);font-size:24px;color:var(--crimson);display:block;line-height:1}
+.m-stats span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+
+/* build outline */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px}
+.step{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 20px;position:relative}
+.step .n{position:absolute;top:-14px;left:18px;background:linear-gradient(135deg,var(--crimson),var(--ruby));color:#fff;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:17px;font-weight:700}
+.step h3{font-family:var(--serif);color:var(--crimson);font-size:21px;margin:6px 0 6px}
+.step ul{padding-left:18px;font-size:13px}
+.step li{margin:3px 0}
+.pal{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.pal div{width:118px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#fff;font-size:11px}
+.pal div i{display:block;height:46px}
+.pal div span{display:block;padding:5px 8px}
+/* =====================================================
+   LEFT SIDEBAR APP SHELL
+   ===================================================== */
+.frame.app{display:flex;align-items:stretch}
+.main{flex:1;min-width:0}
+.sidebar{width:240px;flex-shrink:0;background:linear-gradient(180deg,#4a071b 0%,#73122f 50%,#9b1c42 100%);color:#fff;padding:22px 14px 16px;display:flex;flex-direction:column;position:relative;transition:width .5s cubic-bezier(.6,.05,.2,1);overflow:hidden}
+.sidebar::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 15% 0%,rgba(230,203,139,.22),transparent 40%),radial-gradient(circle at 110% 95%,rgba(212,88,126,.45),transparent 50%)}
+.sidebar::after{content:"";position:absolute;right:0;top:0;bottom:0;width:1px;background:linear-gradient(180deg,transparent,rgba(230,203,139,.6),transparent)}
+.sidebar .brand{padding:0 6px 18px;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:6px;white-space:nowrap;position:relative}
+.sidebar .brand .mono{transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.sidebar .brand:hover .mono{transform:rotate(360deg)}
+.side-group{font-size:9.5px;letter-spacing:2.5px;text-transform:uppercase;color:rgba(242,207,218,.55);padding:16px 12px 6px;white-space:nowrap;transition:opacity .25s}
+.side-nav{position:relative;display:flex;flex-direction:column;gap:2px}
+.side-item{position:relative;z-index:1;display:flex;align-items:center;gap:13px;padding:10px 12px;border-radius:12px;color:#f4d9e1;font-size:13px;cursor:pointer;white-space:nowrap;transition:color .3s,background .3s;overflow:hidden}
+.side-item svg{width:19px;height:19px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.side-item:hover{background:rgba(255,255,255,.08);color:#fff}
+.side-item:hover svg{transform:translateX(2px) scale(1.12)}
+.side-item.on{color:var(--crimson-deep);font-weight:600}
+.side-item.on:hover{background:transparent}
+.side-item .lbl{transition:opacity .25s}
+.side-item .badge{margin-left:auto;font-size:10.5px;background:rgba(255,255,255,.16);padding:1px 8px;border-radius:20px;transition:opacity .25s}
+.side-item.on .badge{background:var(--crimson);color:#fff}
+.side-item .ping{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--gold-soft);animation:ping 1.8s infinite}
+.side-ind{position:absolute;left:0;right:0;top:0;height:42px;border-radius:12px;background:linear-gradient(95deg,#fffaf3,#f3dfb1);box-shadow:0 8px 22px rgba(0,0,0,.28),inset 0 0 0 1px rgba(201,162,75,.5);transition:top .6s cubic-bezier(.68,-0.35,.27,1.35),height .3s;z-index:0;overflow:hidden}
+.side-ind::after{content:"";position:absolute;top:0;bottom:0;width:35%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);animation:sweep 4.5s ease-in-out infinite}
+.side-foot{margin-top:auto;border-top:1px solid rgba(255,255,255,.12);padding:14px 4px 0;display:flex;align-items:center;gap:11px;white-space:nowrap;position:relative}
+.avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--gold-soft),var(--gold));color:var(--crimson-deep);font-family:var(--serif);font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 0 0 3px rgba(230,203,139,.25)}
+.side-foot .who{transition:opacity .25s;font-size:13px}
+.side-foot small{display:block;color:#f2cfda;font-size:11px}
+/* collapsed */
+.frame.app.collapsed .sidebar{width:78px}
+.frame.app.collapsed .lbl,.frame.app.collapsed .badge,.frame.app.collapsed .brand .w,.frame.app.collapsed .side-foot .who,.frame.app.collapsed .side-group{opacity:0}
+.frame.app.collapsed .side-item .ping{position:absolute;right:8px;top:8px}
+
+/* light glass top bar inside the app */
+.frame.app .topbar{background:rgba(255,252,248,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:12px 22px;gap:16px}
+.frame.app .topbar .search{background:#fff;border-color:var(--line);color:var(--ink);transition:width .4s cubic-bezier(.2,.7,.2,1),box-shadow .3s,border-color .3s}
+.frame.app .topbar .search::placeholder{color:var(--muted)}
+.frame.app .topbar .search:focus{outline:none;width:330px;border-color:var(--gold);box-shadow:0 0 0 4px rgba(201,162,75,.22)}
+.frame.app .topbar .pill:not(.solid){color:var(--crimson);border-color:var(--crimson);background:#fff}
+.frame.app .topbar .bell{color:var(--crimson);border-color:var(--line);background:#fff}
+.frame.app .topbar .bell:hover{animation:ring .6s}
+.burger{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:transform .3s,background .3s}
+.burger:hover{background:var(--blush,#f9e6ec);transform:rotate(90deg)}
+.burger svg{width:18px;height:18px;stroke:var(--crimson);stroke-width:1.8;fill:none;stroke-linecap:round}
+.tb-title .eyebrow{font-size:9.5px}
+.tb-title h2{font-family:var(--serif);font-size:24px;color:var(--crimson);font-weight:600;line-height:1.05}
+
+/* =====================================================
+   EFFECTS & ANIMATIONS
+   ===================================================== */
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes slideIn{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleY(0);opacity:0}to{transform:scaleY(1);opacity:1}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(230,203,139,.8)}80%,100%{box-shadow:0 0 0 10px rgba(230,203,139,0)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(201,162,75,.3)}50%{box-shadow:0 0 0 12px rgba(201,162,75,0)}}
+@keyframes twinkle{0%,100%{opacity:.1;transform:scale(.5) rotate(0)}50%{opacity:1;transform:scale(1.2) rotate(90deg)}}
+@keyframes sweep{0%{transform:translateX(-150%) skewX(-20deg)}60%,100%{transform:translateX(420%) skewX(-20deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(12px,-18px)}}
+@keyframes shift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes ripple{to{transform:scale(5);opacity:0}}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes ring{0%,100%{transform:rotate(0)}25%{transform:rotate(14deg)}50%{transform:rotate(-12deg)}75%{transform:rotate(6deg)}}
+@keyframes glow{0%,100%{text-shadow:0 0 0 rgba(230,203,139,0)}50%{text-shadow:0 0 18px rgba(230,203,139,.7)}}
+
+.screen.on{animation:fadeIn .45s ease both}
+.rv{animation:rise .75s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:var(--d,0s)}
+tr.rv,.side-item.rv{animation-name:slideIn;animation-duration:.55s}
+.pipe div{transform-origin:bottom;animation:grow .7s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:var(--d,0s)}
+
+/* living gradients + sheen */
+.band,.topbar,.m-top{background-size:200% 200%;animation:shift 16s ease infinite}
+.band{overflow:hidden}
+.band::before{content:"";position:absolute;top:0;bottom:0;left:0;width:28%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.13),transparent);animation:sweep 7s ease-in-out infinite;pointer-events:none}
+.sparkle{animation:twinkle 3.2s ease-in-out infinite;animation-delay:var(--d,0s);color:var(--gold-soft)}
+em.g{animation:glow 4s ease-in-out infinite}
+
+/* buttons: lift, sheen, ripple */
+.btn,.pill,.switch button,.burger{position:relative;overflow:hidden;transition:transform .25s,box-shadow .3s,background .3s}
+.btn:hover,.pill:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(142,24,56,.28)}
+.btn:active,.pill:active{transform:translateY(0) scale(.97)}
+.btn::after,.pill.solid::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent);transform:translateX(-150%) skewX(-20deg)}
+.btn:hover::after,.pill.solid:hover::after{animation:sweep 1s ease}
+.pill .dot{transition:transform .4s cubic-bezier(.3,1.6,.5,1)}
+.pill:hover .dot{transform:rotate(90deg) scale(1.1)}
+.rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.5);width:40px;height:40px;margin:-20px 0 0 -20px;transform:scale(0);animation:ripple .65s ease-out forwards;pointer-events:none;z-index:5}
+.switch button:hover{transform:translateY(-1px)}
+
+/* cards */
+.sw,.step,.mf,.m-card,.col,.panel{transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s,border-color .35s}
+.sw:hover,.step:hover,.mf:hover{transform:translateY(-5px);box-shadow:0 16px 30px rgba(94,11,36,.14);border-color:var(--dusty-rose,#e7b4c3)}
+.panel:hover{box-shadow:0 10px 28px rgba(94,11,36,.08)}
+.sw .img{transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.sw:hover .img{transform:scale(1.08)}
+.col:hover{transform:translateY(-2px)}
+.col i{transition:transform .4s cubic-bezier(.3,1.6,.5,1)}
+.col:hover i{transform:scale(1.25)}
+.stat{transition:transform .3s;cursor:pointer}
+.stat:hover{transform:translateY(-3px)}
+.stat:hover b{color:var(--gold-soft)}
+.stat b{transition:color .3s}
+td{transition:background .25s,box-shadow .25s}
+tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
+.chip{transition:transform .25s}
+tr:hover .chip{transform:scale(1.05)}
+.bar i{transition:width 1.4s cubic-bezier(.2,.7,.2,1)}
+.filters span,.tabs span{transition:all .25s}
+.filters span:hover{border-color:var(--rose)}
+.yn i{transition:background .25s,color .25s}
+
+/* stage tracker */
+.st::before{transition:background .8s}
+.st .c{transition:all .4s}
+.st.now .c{animation:pulse 2s infinite}
+.st.pop .c{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+
+/* login */
+.login .ring{animation:float 10s ease-in-out infinite}
+.login .ring:nth-child(2){animation-duration:13s;animation-direction:reverse}
+.seal text:has(textPath){transform-origin:50px 50px;animation:spin 26s linear infinite}
+.seal{animation:float 8s ease-in-out infinite}
+.lband{position:relative;overflow:hidden}
+.lband::after{content:"";position:absolute;top:0;bottom:0;left:0;width:25%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);animation:sweep 5s ease-in-out infinite}
+.lband .mono{animation:pulse 3s infinite}
+.inp{transition:border-color .3s,box-shadow .3s}
+.lform:hover .inp:first-of-type{border-color:var(--gold)}
+
+/* mobile */
+.m-tabs .fab{animation:pulse 2.4s infinite}
+.phone{transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.phone:hover{transform:translateY(-8px) rotate(-1deg)}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* =====================================================
+   RESPONSIVE: desktop · laptop · mobile
+   (container queries, so the device preview works inside one window)
+   ===================================================== */
+.wrap{transition:max-width .6s cubic-bezier(.2,.7,.2,1)}
+body.dev-laptop .wrap{max-width:1228px}
+body.dev-mobile .wrap{max-width:438px}
+body.dev-mobile .caption{flex-direction:column;gap:6px}
+.frame.app{container-type:inline-size;container-name:app;position:relative;overflow:clip}
+.devices{margin-left:auto;display:flex;background:var(--cream);border:1px solid var(--line);border-radius:30px;padding:3px}
+.devices button{border:none!important;background:transparent;border-radius:30px;padding:5px 12px!important;font-size:12px;color:var(--muted)}
+.devices button.on{background:linear-gradient(90deg,var(--crimson),var(--ruby));color:#fff}
+.scrim{position:absolute;inset:0;background:rgba(43,26,31,.45);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .4s;z-index:15}
+.app-tabs{display:none}
+.tb-search-ic{display:none}
+.ls,th,.stat b{white-space:nowrap}
+.tb-search-ic::after{display:none!important}
+@container app (max-width:1240px){.stat b{font-size:26px}.stat{padding:2px 14px}}
+.g2>*,.g3>*{min-width:0}
+
+/* Laptop / tablet: icon rail */
+@container app (max-width:1000px){
+  .sidebar{width:78px}
+  .sidebar .lbl,.sidebar .badge,.sidebar .brand .w,.sidebar .side-foot .who,.sidebar .side-group{opacity:0}
+  .side-item .ping{position:absolute;right:8px;top:8px}
+  .swatches{grid-template-columns:repeat(3,1fr)}
+}
+/* Phone: drawer + bottom tabs */
+@container app (max-width:700px){
+  .sidebar{position:absolute;top:0;bottom:0;left:0;width:264px;z-index:20;transform:translateX(-105%);transition:transform .5s cubic-bezier(.6,.05,.2,1);box-shadow:20px 0 40px rgba(0,0,0,.3)}
+  .sidebar .lbl,.sidebar .badge,.sidebar .brand .w,.sidebar .side-foot .who,.sidebar .side-group{opacity:1}
+  .side-item .ping{position:static}
+  .frame.app.open .sidebar{transform:none}
+  .frame.app.open .scrim{opacity:1;pointer-events:auto}
+  .frame.app .topbar{padding:10px 14px;gap:10px}
+  .frame.app .topbar .search{display:none}
+  .tb-search-ic{display:flex}
+  .frame.app .topbar .pill{padding:5px}
+  .frame.app .topbar .pill{font-size:0;gap:0}
+  .tb-title h2{font-size:19px}
+  .band{padding:20px 18px}
+  .band h1{font-size:28px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px 0}
+  .stat b{font-size:26px}
+  .content{padding:14px 12px 90px}
+  .g2,.g3{grid-template-columns:1fr}
+  .panel{padding:14px;overflow-x:auto}
+  .panel table{min-width:560px}
+  .swatches{grid-template-columns:1fr 1fr}
+  .mgrid{grid-template-columns:1fr 1fr}
+  .pipe{flex-wrap:wrap}
+  .pipe div{flex:1 1 33%}
+  .tracker{overflow-x:auto;padding-bottom:6px}
+  .tracker .st{min-width:78px}
+  .lead-head{padding:14px;gap:12px}
+  .lead-head .r{margin-left:0;flex-wrap:wrap}
+  .tabs{overflow-x:auto;white-space:nowrap}
+  #s5 .panel{grid-template-columns:1fr!important}
+  #s5 .panel>div:first-child{border-right:none!important;padding-right:0!important}
+  .app-tabs{display:flex;position:sticky;bottom:0;z-index:10;justify-content:space-around;align-items:center;background:rgba(255,252,248,.95);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:8px 6px 14px;font-size:10px;color:var(--muted);text-align:center}
+  .app-tabs div{cursor:pointer;transition:color .3s,transform .3s}
+  .app-tabs div:hover{transform:translateY(-2px)}
+  .app-tabs .on{color:var(--crimson);font-weight:600}
+  .app-tabs svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 2px}
+  .app-tabs .fab{width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,var(--crimson),var(--ruby));color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;margin-top:-28px;box-shadow:0 8px 18px rgba(142,24,56,.4);animation:pulse 2.4s infinite}
+}
+@media(max-width:900px){.g2,.g3{grid-template-columns:1fr}.swatches,.mgrid{grid-template-columns:repeat(2,1fr)}.topbar nav{display:none}.search{width:140px}}
+</style>
+</head>
+<body>
+
+<!-- reusable monogram -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="rc" viewBox="0 0 40 40">
+      <path d="M20 3 L24 9 L20 12 L16 9 Z" fill="none" stroke="#E6CB8B" stroke-width="1.2"/>
+      <text x="20" y="31" text-anchor="middle" font-family="Cormorant Garamond, Georgia, serif" font-size="20" font-weight="600" fill="#E6CB8B">R</text>
+      <path d="M8 34 Q20 39 32 34" fill="none" stroke="#E6CB8B" stroke-width="1"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="switch">
+  <span class="ttl">Reejh Closet · App Outline</span>
+  <button data-s="s0" class="on">0 · Style</button>
+  <button data-s="s1">1 · Login</button>
+  <button data-s="s2">2 · Dashboard</button>
+  <button data-s="s3">3 · Leads</button>
+  <button data-s="s4">4 · Lead Detail</button>
+  <button data-s="s5">5 · Stock</button>
+  <button data-s="s6">6 · Print Sheet</button>
+  <button data-s="s7">7 · Mobile</button>
+  <button data-s="s8">8 · Build Order</button>
+</div>
+
+<div class="wrap">
+
+<!-- ============ 0 STYLE ============ -->
+<section class="screen on" id="s0">
+  <div class="caption"><div class="num">0</div><div><h2>Visual direction: "Couture Crimson"</h2><p>Based on your reference: deep crimson and ruby gradients, gold monogram details, an elegant serif with italic gold accents, cream panels, thin dividers and pill buttons. It replaces the plum palette in PLAN.html. Say if you'd rather keep plum.</p></div></div>
+  <div class="frame">
+    <div class="band" style="padding:40px 40px 34px">
+      <div class="brand"><div class="mono"><svg><use href="#rc"/></svg></div><div class="w"><i>Reejh</i><b>CLOSET</b></div></div>
+      <h1 style="margin-top:26px;font-size:52px">Every stitch,<br><em class="g">beautifully</em> tracked.</h1>
+      <div class="sub">Leads · Measurements · Fabric &amp; Lace · Delivery, all in one place</div>
+      <div style="display:flex;gap:10px;margin-top:22px"><span class="pill solid">New lead <span class="dot">＋</span></span><span class="pill">Stock sheet <span class="dot">→</span></span></div>
+      <span class="sparkle" style="right:120px;top:40px">✦</span><span class="sparkle" style="right:300px;bottom:30px">✦</span>
+    </div>
+    <div class="content">
+      <div class="panel"><h3>Palette <small>tokens</small></h3>
+        <div class="pal">
+          <div><i style="background:#5E0B24"></i><span><b>Crimson Deep</b><br>#5E0B24</span></div>
+          <div><i style="background:#8E1838"></i><span><b>Crimson</b><br>#8E1838 · primary</span></div>
+          <div><i style="background:#B3204F"></i><span><b>Ruby</b><br>#B3204F</span></div>
+          <div><i style="background:#D4587E"></i><span><b>Rose</b><br>#D4587E</span></div>
+          <div><i style="background:#C9A24B"></i><span><b>Gold</b><br>#C9A24B</span></div>
+          <div><i style="background:#E6CB8B"></i><span><b>Gold Soft</b><br>#E6CB8B</span></div>
+          <div><i style="background:#F7F1EA"></i><span><b>Cream</b><br>#F7F1EA · bg</span></div>
+          <div><i style="background:#EDE4D8"></i><span><b>Sand</b><br>#EDE4D8</span></div>
+          <div><i style="background:#2B1A1F"></i><span><b>Ink</b><br>#2B1A1F · text</span></div>
+        </div>
+      </div>
+      <div class="g3">
+        <div class="panel"><h3>Type</h3><p class="serif" style="font-size:30px;color:var(--crimson)">Cormorant <i class="gold">Garamond</i></p><p class="eyebrow" style="margin-top:4px">Headings · LS numbers · big figures</p><p style="margin-top:10px">Poppins for the interface, form labels and tables.</p></div>
+        <div class="panel"><h3>Buttons</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn">Save lead</button><button class="btn ghost">Print</button><button class="btn gold">Mark done</button></div><p class="eyebrow" style="margin-top:12px">Pills · uppercase · letter-spaced</p></div>
+        <div class="panel"><h3>Status chips</h3><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><span class="chip red">Overdue</span><span class="chip amber">Due in 2 days</span><span class="chip green">Delivered</span><span class="chip rose">In production</span><span class="chip">Enquiry</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 1 LOGIN ============ -->
+<section class="screen" id="s1">
+  <div class="caption"><div class="num">1</div><div><h2>Login</h2><p>A crimson backdrop with a centred monogram band, as in the reference. Username and password, plus "remember this device". The first Owner login forces a password change.</p></div></div>
+  <div class="frame login">
+    <div class="ring" style="width:700px;height:700px;left:-200px;top:-260px"></div>
+    <div class="ring" style="width:500px;height:500px;right:-160px;bottom:-200px"></div>
+    <svg class="seal" viewBox="0 0 100 100"><defs><path id="cir" d="M50 50 m-38 0 a38 38 0 1 1 76 0 a38 38 0 1 1 -76 0"/></defs><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(230,203,139,.5)"/><text font-size="8.5" letter-spacing="3" fill="#E6CB8B"><textPath href="#cir">HANDCRAFTED · MADE TO MEASURE ·</textPath></text><circle cx="50" cy="50" r="20" fill="#C9A24B"/><text x="50" y="57" text-anchor="middle" font-family="Cormorant Garamond,serif" font-size="22" font-weight="700" fill="#5E0B24">R</text></svg>
+    <div class="lband"><div class="mono"><svg><use href="#rc"/></svg></div><i>Reejh</i><b>CLOSET</b></div>
+    <div class="lform">
+      <h3>Welcome back</h3>
+      <div class="inp">Username</div>
+      <div class="inp">Password</div>
+      <label style="font-size:12px;color:var(--muted);display:block;margin:4px 0 14px">☑ Remember this device</label>
+      <button class="btn" style="width:100%">Sign in</button>
+    </div>
+    <div class="tagline">Every stitch, <em class="g">beautifully</em> tracked.</div>
+  </div>
+</section>
+
+<!-- shared top bar markup is repeated per screen for simplicity -->
+
+<!-- ============ 2 DASHBOARD ============ -->
+<section class="screen" id="s2">
+  <div class="caption"><div class="num">2</div><div><h2>Dashboard</h2><p>The crimson strip shows today's key numbers with thin dividers; tap any of them to filter. Below: the production pipeline, upcoming deliveries and low stock. Staff don't see the stock panels.</p></div></div>
+  <div class="frame">
+    <div class="topbar">
+      <div class="brand"><div class="mono"><svg><use href="#rc"/></svg></div><div class="w"><i>Reejh</i><b>CLOSET</b></div></div>
+      <nav><a class="on">Dashboard</a><a>Leads</a><a>Customers</a><a>Fabric</a><a>Lace</a><a>Reports</a></nav>
+      <div class="right"><input class="search" placeholder="Search LS no. / name / phone"><span class="pill solid">New lead <span class="dot">＋</span></span><span class="bell">🔔</span></div>
+    </div>
+    <div class="band">
+      <div class="eyebrow" style="color:#f2cfda">Saturday · 19 December 2026</div>
+      <h1>Good morning, <em class="g">Owner</em></h1>
+      <div class="stats">
+        <div class="stat"><b>3</b><span>Due today</span></div>
+        <div class="stat"><b>11</b><span>Due this week</span></div>
+        <div class="stat warn"><b>2</b><span>Overdue</span></div>
+        <div class="stat"><b>38</b><span>Open leads</span></div>
+        <div class="stat warn"><b>4</b><span>Low stock</span></div>
+      </div>
+      <span class="sparkle" style="right:60px;top:24px">✦</span>
+    </div>
+    <div class="content">
+      <div class="panel"><h3>Production pipeline <small>leads at each stage</small></h3>
+        <div class="pipe">
+          <div style="background:#E7B4C3;color:#5E0B24"><b>6</b>Fabric Selection</div>
+          <div style="background:#D98AA3"><b>4</b>Dye</div>
+          <div style="background:#C2577A"><b>9</b>Hand / Machine</div>
+          <div style="background:#B3204F"><b>3</b>Lining &amp; Laces</div>
+          <div style="background:#9B1C42"><b>8</b>Stitching</div>
+          <div style="background:#7A1431"><b>2</b>Final Check</div>
+          <div style="background:#5E0B24"><b>6</b>Shipping</div>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="panel"><h3>Upcoming deliveries <a class="link">View all →</a></h3>
+          <table>
+            <tr><th>LS no.</th><th>Customer</th><th>Category</th><th>Delivery</th><th>Stage</th></tr>
+            <tr><td class="ls">LS-0137</td><td>Navneet Gill</td><td>Kurti</td><td><span class="chip red">17 Dec · overdue</span></td><td>Final Check</td></tr>
+            <tr><td class="ls">LS-0142</td><td>Simran Kaur</td><td>Lehenga</td><td><span class="chip amber">20 Dec</span></td><td>Hand / Machine</td></tr>
+            <tr><td class="ls">LS-0139</td><td>Harleen Sandhu</td><td>Sharara</td><td><span class="chip amber">21 Dec</span></td><td>Stitching</td></tr>
+            <tr><td class="ls">LS-0144</td><td>Aarohi (Kids)</td><td>Lehenga</td><td><span class="chip">24 Dec</span></td><td>Dye</td></tr>
+          </table>
+        </div>
+        <div class="panel"><h3>Low stock <a class="link">Stock sheet →</a></h3>
+          <table>
+            <tr><th>Item</th><th>Free</th><th>Min</th></tr>
+            <tr><td>Georgette · Pink</td><td><span class="chip amber">3.5 m</span></td><td>5 m</td></tr>
+            <tr><td>Gota Lace · Gold</td><td><span class="chip amber">2 pcs</span></td><td>5 pcs</td></tr>
+            <tr><td>Velvet · Maroon</td><td><span class="chip red">0 m</span></td><td>5 m</td></tr>
+            <tr><td>Santoon Lining</td><td><span class="chip amber">4 m</span></td><td>10 m</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 LEADS ============ -->
+<section class="screen" id="s3">
+  <div class="caption"><div class="num">3</div><div><h2>Leads list</h2><p>Filter chips, a dot bar showing each lead's stage, and colour-coded delivery dates. Each row has view and print buttons. Search covers LS number, name and phone.</p></div></div>
+  <div class="frame">
+    <div class="topbar">
+      <div class="brand"><div class="mono"><svg><use href="#rc"/></svg></div><div class="w"><i>Reejh</i><b>CLOSET</b></div></div>
+      <nav><a>Dashboard</a><a class="on">Leads</a><a>Customers</a><a>Fabric</a><a>Lace</a><a>Reports</a></nav>
+      <div class="right"><input class="search" placeholder="Search LS no. / name / phone"><span class="pill solid">New lead <span class="dot">＋</span></span><span class="bell">🔔</span></div>
+    </div>
+    <div class="content">
+      <div class="panel">
+        <h3>Leads <small>38 open · 412 total</small></h3>
+        <div class="filters"><span class="on">All open</span><span>Enquiry</span><span>In production</span><span>Ready</span><span>Shipped</span><span>Adult</span><span>Kids</span><span>Category ▾</span><span>Delivery: this week ▾</span><span>Assigned ▾</span><span style="margin-left:auto">⤓ Export</span></div>
+        <table>
+          <tr><th>LS no.</th><th>Customer</th><th>Category</th><th>Delivery</th><th>Stage</th><th>Assigned</th><th></th></tr>
+          <tr><td class="ls">LS-0144</td><td>Aarohi <span class="chip">Kids</span><br><small style="color:var(--muted)">98••••4410 · Mohali</small></td><td>Lehenga</td><td><span class="chip">24 Dec</span></td><td><span class="dots"><i class="d"></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i></span>Dye</td><td>Manager A</td><td>👁 🖨</td></tr>
+          <tr><td class="ls">LS-0142</td><td>Simran Kaur<br><small style="color:var(--muted)">98••••2121 · Ludhiana</small></td><td>Lehenga</td><td><span class="chip amber">20 Dec</span></td><td><span class="dots"><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i><i></i><i></i></span>Hand / Machine</td><td>Manager A</td><td>👁 🖨</td></tr>
+          <tr><td class="ls">LS-0139</td><td>Harleen Sandhu<br><small style="color:var(--muted)">99••••7781 · Chandigarh</small></td><td>Sharara Suit</td><td><span class="chip amber">21 Dec</span></td><td><span class="dots"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i></span>Stitching</td><td>Manager B</td><td>👁 🖨</td></tr>
+          <tr><td class="ls">LS-0137</td><td>Navneet Gill<br><small style="color:var(--muted)">97••••3012 · Patiala</small></td><td>Kurti</td><td><span class="chip red">17 Dec</span></td><td><span class="dots"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i></i></span>Final Check</td><td>Manager B</td><td>👁 🖨</td></tr>
+          <tr><td class="ls">LS-0131</td><td>Jasleen Kaur<br><small style="color:var(--muted)">98••••6650 · Jalandhar</small></td><td>Others · <i>Shawl</i></td><td><span class="chip green">Shipped</span></td><td><span class="dots"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></span>Shipping · DTDC 7741…</td><td>Manager A</td><td>👁 🖨</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4 LEAD DETAIL ============ -->
+<section class="screen" id="s4">
+  <div class="caption"><div class="num">4</div><div><h2>Lead detail</h2><p>The LS number in large serif type, a 7-stage tracker with a date on each finished stage, and tabs for Order, Measurements, Colours, Fabric &amp; Lace, Design, Photos and History. Measurements are grouped into Shirt, Bottom and Dupatta.</p></div></div>
+  <div class="frame">
+    <div class="topbar">
+      <div class="brand"><div class="mono"><svg><use href="#rc"/></svg></div><div class="w"><i>Reejh</i><b>CLOSET</b></div></div>
+      <nav><a>Dashboard</a><a class="on">Leads</a><a>Customers</a><a>Fabric</a><a>Lace</a><a>Reports</a></nav>
+      <div class="right"><input class="search" placeholder="Search LS no. / name / phone"><span class="bell">🔔</span></div>
+    </div>
+    <div class="lead-head">
+      <div><div class="eyebrow">Lead</div><div class="no">LS-0142</div></div>
+      <div class="who"><b>Simran Kaur</b><span>98••••2121 · Ludhiana · Adult · Lehenga · 3-piece</span></div>
+      <div><div class="eyebrow">Delivery</div><span class="chip amber">20 Dec 2026 · 1 day left</span></div>
+      <div class="r"><button class="btn ghost">↺ Reuse</button><button class="btn ghost">🖨 Print ▾</button><button class="btn">✎ Edit</button></div>
+    </div>
+    <div class="content">
+      <div class="panel">
+        <h3>Production <small>tap a stage to update</small></h3>
+        <div class="tracker">
+          <div class="st done"><div class="c">✓</div>Fabric Selection<small>12 Dec</small></div>
+          <div class="st done"><div class="c">✓</div>Dye<small>14 Dec</small></div>
+          <div class="st now"><div class="c">3</div>Hand / Machine<small>in progress</small></div>
+          <div class="st"><div class="c">4</div>Lining &amp; Laces</div>
+          <div class="st"><div class="c">5</div>Stitching</div>
+          <div class="st"><div class="c">6</div>Final Check</div>
+          <div class="st"><div class="c">7</div>Shipping<small>tracking no.</small></div>
+        </div>
+        <div style="text-align:center;margin-top:12px"><button class="btn gold">Mark "Hand / Machine Work" done ✓</button></div>
+      </div>
+      <div class="panel">
+        <div class="tabs"><span>Order</span><span class="on">Measurements</span><span>Colours</span><span>Fabric &amp; Lace</span><span>Design</span><span>Photos</span><span>History</span></div>
+        <div class="filters" style="margin-top:0"><span class="on">Shirt</span><span>Bottom</span><span>Dupatta</span><span>Other</span><span style="margin-left:auto">↺ Copy from LS-0098</span></div>
+        <div class="mgrid" style="margin-top:10px">
+          <div class="mf"><label>Shirt length</label><b>42 <small>in</small></b></div>
+          <div class="mf"><label>Teera</label><b>15 <small>in</small></b></div>
+          <div class="mf"><label>Ghera</label><b>48 <small>in</small></b></div>
+          <div class="mf"><label>Chest</label><b>36 <small>in</small></b></div>
+          <div class="mf"><label>Kamar</label><b>30 <small>in</small></b></div>
+          <div class="mf"><label>Hip</label><b>40 <small>in</small></b></div>
+          <div class="mf"><label>Silaye</label><b>14 <small>in</small></b></div>
+          <div class="mf"><label>Shoulder</label><b>14.5 <small>in</small></b></div>
+          <div class="mf"><label>Bicep</label><b>11 <small>in</small></b></div>
+          <div class="mf"><label>Arm length</label><b>18 <small>in</small></b></div>
+          <div class="mf"><label>Front neck</label><b>7 <small>in</small></b></div>
+          <div class="mf"><label>Back neck</label><b>9 <small>in</small></b></div>
+          <div class="mf"><label>Zip</label><div class="yn"><i class="y">Yes</i><i>No</i></div></div>
+          <div class="mf"><label>Plates</label><div class="yn"><i>Yes</i><i class="y">No</i></div></div>
+          <div class="mf"><label>Lace on shirt</label><div class="yn"><i class="y">Yes</i><i>No</i></div></div>
+          <div class="mf"><label>Latkan</label><div class="yn"><i class="y">Yes</i><i>No</i></div></div>
+        </div>
+        <div class="g2" style="margin-top:14px">
+          <div><div class="eyebrow" style="margin-bottom:6px">Shirt specifications</div><div class="spec">Sweetheart front neck with a deep-V back and a dori tie. Full sleeves with a 3-inch zari border at the cuff. Gota patti on the daaman and a light sequin buti across the body…</div></div>
+          <div><div class="eyebrow" style="margin-bottom:6px">Colours</div><div class="colors">
+            <div class="col"><i style="background:#C2185B"></i>Shirt · Rani Pink #214</div>
+            <div class="col"><i style="background:#C9A24B"></i>Bottom · Gold #88</div>
+            <div class="col"><i style="background:#F4C2C2"></i>Dupatta · Baby Pink #31</div>
+            <div class="col"><i style="background:#1B5E20"></i>Contrast · Bottle Green</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5 STOCK ============ -->
+<section class="screen" id="s5">
+  <div class="caption"><div class="num">5</div><div><h2>Fabric stock</h2><p>Laid out like the reference's cream product grid: a fabric swatch card for each item with a fill bar for stock level, and the full stock sheet below. Lace uses the same screen. Hidden from Staff.</p></div></div>
+  <div class="frame">
+    <div class="topbar">
+      <div class="brand"><div class="mono"><svg><use href="#rc"/></svg></div><div class="w"><i>Reejh</i><b>CLOSET</b></div></div>
+      <nav><a>Dashboard</a><a>Leads</a><a>Customers</a><a class="on">Fabric</a><a>Lace</a><a>Reports</a></nav>
+      <div class="right"><span class="pill">Export <span class="dot">⤓</span></span><span class="pill solid">Add stock <span class="dot">＋</span></span></div>
+    </div>
+    <div class="band" style="padding:18px 30px">
+      <div class="stats" style="margin-top:0">
+        <div class="stat"><b>8</b><span>Categories</span></div>
+        <div class="stat"><b>24</b><span>Fabric types</span></div>
+        <div class="stat"><b>612 m</b><span>Available</span></div>
+        <div class="stat"><b>38 pcs</b><span>Available</span></div>
+        <div class="stat"><b>+40 / −18 m</b><span>Today in / out</span></div>
+        <div class="stat warn"><b>3</b><span>Low stock</span></div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="panel" style="display:grid;grid-template-columns:200px 1fr;gap:20px">
+        <div style="border-right:1px solid var(--line);padding-right:16px">
+          <div class="eyebrow">Fabric stock</div>
+          <h3 style="font-size:24px;margin:2px 0 6px">Fabric Collection</h3>
+          <p style="font-size:12.5px;color:var(--muted)">Every metre is logged: purchases, reservations, cuts and returns.</p>
+          <div class="eyebrow" style="margin-top:18px">Categories</div>
+          <div class="filters" style="flex-direction:column;align-items:flex-start"><span class="on">All</span><span>Silk</span><span>Georgette</span><span>Velvet</span><span>Lining</span></div>
+        </div>
+        <div>
+          <div class="swatches">
+            <div class="sw"><div class="img" style="background:linear-gradient(135deg,#f6c6d4,#e98aa8 60%,#f6c6d4)"><span class="chip amber tag">Low</span></div><div class="t"><b>Georgette · Pink</b><span>3.5 m free · 4 m reserved</span><div class="bar low"><i style="width:15%"></i></div></div></div>
+            <div class="sw"><div class="img" style="background:linear-gradient(135deg,#e8d2a6,#c9a24b 55%,#f0dfb8)"></div><div class="t"><b>Raw Silk · Gold</b><span>33 m free</span><div class="bar"><i style="width:72%"></i></div></div></div>
+            <div class="sw"><div class="img" style="background:linear-gradient(135deg,#6e0f2a,#a3264d 55%,#5e0b24)"><span class="chip red tag">Out</span></div><div class="t"><b>Velvet · Maroon</b><span>0 m free</span><div class="bar low"><i style="width:2%"></i></div></div></div>
+            <div class="sw"><div class="img" style="background:repeating-linear-gradient(45deg,#f7f1ea 0 8px,#efe3d3 8px 16px)"></div><div class="t"><b>Cotton · Ivory</b><span>58 m free</span><div class="bar"><i style="width:88%"></i></div></div></div>
+          </div>
+          <table style="margin-top:18px">
+            <tr><th>Fabric</th><th>Category</th><th>Unit</th><th>Total</th><th>Used</th><th>Reserved</th><th>Free</th><th>Updated</th><th></th></tr>
+            <tr><td><b>Georgette · Pink</b></td><td>Georgette</td><td>m</td><td>30</td><td>22.5</td><td>4</td><td><span class="chip amber">3.5</span></td><td>19 Dec</td><td>＋ − ↩</td></tr>
+            <tr><td><b>Raw Silk · Gold</b></td><td>Silk</td><td>m</td><td>45</td><td>12</td><td>0</td><td>33</td><td>18 Dec</td><td>＋ − ↩</td></tr>
+            <tr><td><b>Velvet · Maroon</b></td><td>Velvet</td><td>m</td><td>20</td><td>20</td><td>0</td><td><span class="chip red">0</span></td><td>15 Dec</td><td>＋ − ↩</td></tr>
+            <tr><td><b>Santoon Lining</b></td><td>Lining</td><td>m</td><td>60</td><td>56</td><td>0</td><td><span class="chip amber">4</span></td><td>19 Dec</td><td>＋ − ↩</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 PRINT ============ -->
+<section class="screen" id="s6">
+  <div class="caption"><div class="num">6</div><div><h2>Printed lead sheet (A4)</h2><p>Mostly white to save ink, with crimson headings and a gold monogram. The QR code opens the lead in the app. The workshop copy hides the customer's phone.</p></div></div>
+  <div class="sheet">
+    <div class="sh">
+      <div class="mono"><svg viewBox="0 0 40 40"><path d="M20 3 L24 9 L20 12 L16 9 Z" fill="none" stroke="#C9A24B" stroke-width="1.2"/><text x="20" y="31" text-anchor="middle" font-family="Cormorant Garamond, Georgia, serif" font-size="20" font-weight="600" fill="#8E1838">R</text><path d="M8 34 Q20 39 32 34" fill="none" stroke="#C9A24B"/></svg></div>
+      <div class="bn"><i>Reejh</i><b>CLOSET</b></div>
+      <div class="qr"><div style="display:flex;gap:12px;align-items:center"><div><div class="eyebrow">Lead</div><div class="serif" style="font-size:28px;font-weight:700;color:var(--crimson);line-height:1">LS-0142</div></div><div class="qrbox"></div></div></div>
+    </div>
+    <div class="kv" style="margin-top:12px">
+      <div><span>Customer</span><br><b>Simran Kaur</b></div><div><span>Delivery</span><br><b>20 Dec 2026</b></div><div><span>Category</span><br><b>Adult · Lehenga (3-piece)</b></div>
+    </div>
+    <div class="cols3">
+      <div><h4>Shirt</h4><div style="font-size:12.5px;line-height:1.8">Length 42 · Teera 15<br>Ghera 48 · Chest 36<br>Kamar 30 · Hip 40<br>Silaye 14 · Shoulder 14.5<br>Arm 18 / 11 · Neck F7 B9<br>Zip ✓ · Plates ✗ · Lace ✓ · Latkan ✓</div></div>
+      <div><h4>Bottom</h4><div style="font-size:12.5px;line-height:1.8">Type: Heavy<br>Length 40 · Belt 2<br>Assan 28 · Thigh 24<br>Flair 120<br>Elastic · Lace ✓ · Patti ✓</div></div>
+      <div><h4>Dupatta</h4><div style="font-size:12.5px;line-height:1.8">Length 2.5 m<br>Dye: Ombré pink<br>Lace ✓ · Patti ✓ · Latkan ✓</div></div>
+    </div>
+    <h4>Colours</h4><div style="font-size:12.5px">Shirt: Rani Pink #214 · Bottom: Gold #88 · Dupatta: Baby Pink #31 · Contrast: Bottle Green</div>
+    <h4>Fabric &amp; Lace</h4><div style="font-size:12.5px">Georgette Pink 4 m (shirt) · Raw Silk Gold 3 m (bottom) · Santoon lining 3 m · Gota lace 6 m</div>
+    <h4>Specifications</h4><div style="font-size:12.5px;color:#4a363d">Sweetheart front neck with a deep-V back and a dori tie. Full sleeves with a 3-inch zari border at the cuff. Gota patti on the daaman and a light sequin buti across the body…</div>
+    <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:8px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between"><span>Printed 19 Dec 2026, 11:42 · by Manager A</span><span>Workshop copy</span></div>
+  </div>
+</section>
+
+<!-- ============ 7 MOBILE ============ -->
+<section class="screen" id="s7">
+  <div class="caption"><div class="num">7</div><div><h2>Mobile (installable app)</h2><p>Crimson header with search, cards instead of tables, and a bottom tab bar with a raised ＋ button for a new lead. Measurement fields open a number pad.</p></div></div>
+  <div class="phones">
+    <div class="phone"><div class="scr"><div class="notch"></div>
+      <div class="m-top"><div class="row"><div class="brand"><div class="mono"><svg><use href="#rc"/></svg></div><div class="w"><i>Reejh</i><b>CLOSET</b></div></div><span class="bell" style="width:30px;height:30px">🔔</span></div><div class="m-search">🔍 Search LS / name / phone</div></div>
+      <div class="m-body">
+        <div class="m-stats"><div><b>3</b><span>Due today</span></div><div><b style="color:var(--red)">2</b><span>Overdue</span></div><div><b>38</b><span>Open leads</span></div><div><b style="color:var(--amber)">4</b><span>Low stock</span></div></div>
+        <div class="m-card"><div style="display:flex;justify-content:space-between"><span class="ls">LS-0142</span><span class="chip amber">20 Dec</span></div>Simran Kaur · Lehenga<br><span class="dots"><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i><i></i><i></i></span><small style="color:var(--muted)">Hand / Machine</small></div>
+        <div class="m-card"><div style="display:flex;justify-content:space-between"><span class="ls">LS-0139</span><span class="chip amber">21 Dec</span></div>Harleen Sandhu · Sharara<br><span class="dots"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i></span><small style="color:var(--muted)">Stitching</small></div>
+      </div>
+      <div class="m-tabs"><div class="on">▣<br>Home</div><div>☰<br>Leads</div><div class="fab">＋</div><div>✂<br>Stock</div><div>⋯<br>More</div></div>
+    </div></div>
+    <div class="phone"><div class="scr"><div class="notch"></div>
+      <div class="m-top"><div class="row"><span style="font-size:13px">‹ Back</span><span class="serif" style="font-size:22px;font-weight:700">LS-0142</span><span>⋯</span></div><div style="font-size:12px;color:#f2cfda;margin-top:6px">Simran Kaur · Lehenga · 20 Dec</div></div>
+      <div class="m-body">
+        <div class="filters" style="margin:0"><span class="on">Shirt</span><span>Bottom</span><span>Dupatta</span></div>
+        <div class="mgrid" style="grid-template-columns:1fr 1fr;gap:8px">
+          <div class="mf"><label>Length</label><b>42</b></div><div class="mf"><label>Teera</label><b>15</b></div>
+          <div class="mf"><label>Ghera</label><b>48</b></div><div class="mf" style="border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,75,.2)"><label>Chest</label><b>36|</b></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:auto">
+          <div class="m-card" style="text-align:center;font-size:17px">1</div><div class="m-card" style="text-align:center;font-size:17px">2</div><div class="m-card" style="text-align:center;font-size:17px">3</div>
+          <div class="m-card" style="text-align:center;font-size:17px">4</div><div class="m-card" style="text-align:center;font-size:17px">5</div><div class="m-card" style="text-align:center;font-size:17px">6</div>
+          <div class="m-card" style="text-align:center;font-size:17px">.</div><div class="m-card" style="text-align:center;font-size:17px">0</div><div class="m-card" style="text-align:center;font-size:14px;background:var(--crimson);color:#fff">Next →</div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ============ 8 BUILD ORDER ============ -->
+<section class="screen" id="s8">
+  <div class="caption"><div class="num">8</div><div><h2>Build order</h2><p>The order I'd build in, with each step working end to end before the next starts. The database is already done.</p></div></div>
+  <div class="steps" style="margin-top:22px">
+    <div class="step"><div class="n">1</div><h3>API foundation</h3><ul><li><code>.env</code> config, PDO connection, router</li><li>JWT login, refresh and logout; forced password change</li><li>Permission check on every request (role plus per-user overrides)</li><li>Audit logging helper, standard JSON responses and errors</li></ul></div>
+    <div class="step"><div class="n">2</div><h3>App shell &amp; theme</h3><ul><li>Crimson theme CSS (these tokens)</li><li>Login, top bar, phone tab bar, router, toasts</li><li>Menu items shown or hidden by permission</li><li>PWA manifest, icons, service worker</li></ul></div>
+    <div class="step"><div class="n">3</div><h3>Customers &amp; leads</h3><ul><li>Customer search and create (duplicate phone check)</li><li>Lead create, edit and list with filters; global search</li><li>Measurements form built from the field list</li><li>Colours, design, photos</li></ul></div>
+    <div class="step"><div class="n">4</div><h3>Stages &amp; print</h3><ul><li>Stage tracker: mark done with date, note and tracking no.</li><li>Lead status updates automatically</li><li>PDF lead sheet (mPDF) and print view</li></ul></div>
+    <div class="step"><div class="n">5</div><h3>Stock</h3><ul><li>Fabric and lace lists and categories</li><li>Add, use, return and adjust stock; void entries; movement history</li><li>Reserve and use fabric from a lead</li><li>Stock sheets with Excel and PDF export</li></ul></div>
+    <div class="step"><div class="n">6</div><h3>Dashboard, alerts &amp; admin</h3><ul><li>Dashboard numbers and pipeline</li><li>Nightly job: stock snapshot, low-stock and delivery alerts</li><li>Customer history and "reuse as new lead"</li><li>Users and permissions, settings, deleted items, audit log</li></ul></div>
+  </div>
+</section>
+
+</div>
+
+<script>
+/* ===== Build the left-sidebar app shell on every app screen ===== */
+(function(){
+const I={
+ dash:'<path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/>',
+ leads:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+ cust:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/>',
+ measure:'<path d="M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/>',
+ fabric:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
+ lace:'<path d="M3 7c2-3 4-3 6 0s4 3 6 0 4-3 6 0M3 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0M3 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/>',
+ reports:'<path d="M3 21V10M9 21V4M15 21v-8M21 21V7"/>',
+ users:'<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+ audit:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+ menu:'<path d="M4 7h16M4 12h16M4 17h10"/>'
+};
+const svg=k=>'<svg viewBox="0 0 24 24">'+I[k]+'</svg>';
+const items=[
+ ['g','Workspace'],
+ ['Dashboard','dash','s2'],['Leads','leads','s3','38'],['Customers','cust','s3'],['Measurements','measure','s4'],
+ ['g','Inventory'],
+ ['Fabric','fabric','s5','ping'],['Lace','lace','s5'],['Reports','reports','s2'],
+ ['g','Owner'],
+ ['Users & Access','users'],['Settings','settings'],['Audit Log','audit'],['Deleted Items','trash']
+];
+const activeFor={s2:'Dashboard',s3:'Leads',s4:'Leads',s5:'Fabric'};
+
+document.querySelectorAll('.screen').forEach(screen=>{
+  const frame=screen.querySelector('.frame'); const top=frame&&frame.querySelector(':scope > .topbar');
+  if(!top) return;
+  const active=activeFor[screen.id];
+  const brand=top.querySelector('.brand'); top.querySelector('nav')?.remove();
+  const title=screen.querySelector('.caption h2').textContent.split(/[(:]/)[0].trim();
+
+  const side=document.createElement('aside'); side.className='sidebar';
+  side.appendChild(brand);
+  const nav=document.createElement('div'); nav.className='side-nav';
+  nav.innerHTML='<div class="side-ind"></div>'+items.map(it=>it[0]==='g'
+    ? '<div class="side-group">'+it[1]+'</div>'
+    : '<div class="side-item'+(it[0]===active?' on':'')+'" title="'+it[0]+'" data-go="'+(it[2]||'')+'">'+svg(it[1])+'<span class="lbl">'+it[0]+'</span>'+(it[3]==='ping'?'<span class="ping"></span>':it[3]?'<span class="badge">'+it[3]+'</span>':'')+'</div>').join('');
+  side.appendChild(nav);
+  side.insertAdjacentHTML('beforeend','<div class="side-foot"><div class="avatar">N</div><div class="who"><b>Shop Owner</b><small>Owner · Online</small></div></div>');
+
+  top.insertAdjacentHTML('afterbegin','<button class="burger" title="Menu">'+svg('menu')+'</button><div class="tb-title"><div class="eyebrow">Reejh Closet / '+title+'</div><h2>'+title+'</h2></div>');
+  top.querySelector('.right').insertAdjacentHTML('afterbegin','<span class="bell tb-search-ic">'+svg('search').replace('<svg','<svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8"')+'</span>');
+
+  const main=document.createElement('div'); main.className='main';
+  while(frame.firstChild) main.appendChild(frame.firstChild);
+  main.insertAdjacentHTML('beforeend','<nav class="app-tabs">'+
+    [['Home','dash','s2'],['Leads','leads','s3'],['＋','',''],['Stock','fabric','s5'],['More','menu','more']].map(t=>
+      t[0]==='＋'?'<div class="fab" data-tab="new">＋</div>'
+      :'<div data-tab="'+t[2]+'" class="'+((activeFor[screen.id]==='Dashboard'&&t[2]==='s2')||(['Leads'].includes(activeFor[screen.id])&&t[2]==='s3')||(activeFor[screen.id]==='Fabric'&&t[2]==='s5')?'on':'')+'">'+svg(t[1])+t[0]+'</div>').join('')+'</nav>');
+  frame.classList.add('app'); frame.appendChild(side); frame.appendChild(main);
+  frame.insertAdjacentHTML('beforeend','<div class="scrim"></div>');
+});
+
+/* ===== Device preview switch ===== */
+document.querySelector('.switch').insertAdjacentHTML('beforeend',
+  '<div class="devices"><button data-dev="desktop" class="on">🖥 Desktop</button><button data-dev="laptop">💻 Laptop</button><button data-dev="mobile">📱 Mobile</button></div>');
+document.querySelectorAll('.devices button').forEach(b=>b.addEventListener('click',e=>{
+  e.stopPropagation();
+  document.querySelectorAll('.devices button').forEach(x=>x.classList.toggle('on',x===b));
+  document.body.classList.remove('dev-laptop','dev-mobile');
+  if(b.dataset.dev!=='desktop') document.body.classList.add('dev-'+b.dataset.dev);
+  document.querySelectorAll('.frame.app').forEach(f=>f.classList.remove('open'));
+  setTimeout(()=>placeAll(false),650);
+}));
+// keep the old switch handler from reacting to device buttons
+document.querySelectorAll('.devices button').forEach(b=>b.removeAttribute('data-s'));
+
+/* ===== Sliding gold indicator ===== */
+let lastTop=null;
+function placeInd(frame,animateFrom){
+  const ind=frame.querySelector('.side-ind'), on=frame.querySelector('.side-item.on'); if(!ind||!on) return;
+  if(animateFrom!=null){ind.style.transition='none';ind.style.top=animateFrom+'px';ind.offsetHeight;ind.style.transition='';}
+  ind.style.top=on.offsetTop+'px'; ind.style.height=on.offsetHeight+'px'; lastTop=on.offsetTop;
+}
+function placeAll(){document.querySelectorAll('.screen.on .frame.app').forEach(f=>placeInd(f));}
+window.addEventListener('resize',placeAll);
+window.addEventListener('load',()=>{placeAll();document.querySelectorAll('.screen.on').forEach(onShow);});
+if(document.fonts) document.fonts.ready.then(placeAll);
+
+/* ===== Stagger reveal delays ===== */
+const sel='.caption,.band,.lead-head,.panel,.stat,.sw,.step,.phone,.sheet,.lform,.m-card,.mf,.col,.side-item,tr,.pal div,.lband,.tagline';
+document.querySelectorAll('.screen').forEach(sc=>sc.querySelectorAll(sel).forEach(el=>{
+  if(el.matches('tr') && el.querySelector('th')) return;
+  const i=Array.prototype.indexOf.call(el.parentNode.children,el);
+  el.style.setProperty('--d',Math.min(i*0.06,0.7)+'s'); el.classList.add('rv');
+}));
+document.querySelectorAll('.pipe div').forEach((d,i)=>d.style.setProperty('--d',(0.2+i*0.08)+'s'));
+// extra twinkling sparkles in crimson bands
+document.querySelectorAll('.band,.lband').forEach(b=>{for(let k=0;k<5;k++){const s=document.createElement('span');s.className='sparkle';s.textContent='✦';
+  s.style.cssText='left:'+(10+Math.random()*85)+'%;top:'+(10+Math.random()*75)+'%;font-size:'+(8+Math.random()*8)+'px;--d:'+(Math.random()*3).toFixed(2)+'s';b.appendChild(s);}});
+
+/* ===== Count-up numbers & filling bars when a screen opens ===== */
+function countUp(el){
+  if(!el.dataset.final) el.dataset.final=el.textContent;
+  const m=el.dataset.final.match(/^([+−-]?)(\d+(?:\.\d+)?)(.*)$/s); if(!m) return;
+  const end=parseFloat(m[2]), dec=(m[2].split('.')[1]||'').length, t0=performance.now(), dur=1100;
+  const step=t=>{const p=Math.min((t-t0)/dur,1), e=1-Math.pow(1-p,3);
+    el.textContent=m[1]+(end*e).toFixed(dec)+m[3]; if(p<1) requestAnimationFrame(step);};
+  requestAnimationFrame(step);
+}
+function onShow(screen){
+  screen.querySelectorAll('.stat b,.pipe b,.m-stats b').forEach(countUp);
+  screen.querySelectorAll('.bar i').forEach(b=>{if(!b.dataset.w) b.dataset.w=b.style.width; b.style.transition='none'; b.style.width='0';
+    b.offsetHeight; b.style.transition=''; setTimeout(()=>b.style.width=b.dataset.w,250);});
+  requestAnimationFrame(()=>screen.querySelectorAll('.frame.app').forEach(f=>placeInd(f,lastTop)));
+}
+document.querySelectorAll('.screen').forEach(sc=>{
+  let was=sc.classList.contains('on');
+  new MutationObserver(()=>{const now=sc.classList.contains('on'); if(now&&!was) onShow(sc); was=now;}).observe(sc,{attributes:true,attributeFilter:['class']});
+});
+
+/* ===== Sidebar, burger, drawer, bottom tabs ===== */
+document.addEventListener('click',e=>{
+  const item=e.target.closest('.side-item');
+  if(item){
+    const frame=item.closest('.frame.app'); frame.classList.remove('open');
+    if(item.dataset.go){ const from=item.closest('.side-nav').querySelector('.side-item.on').offsetTop;
+      if(document.querySelector('#'+item.dataset.go).classList.contains('on')){ // same screen: just slide
+        item.parentNode.querySelectorAll('.side-item').forEach(x=>x.classList.toggle('on',x===item)); placeInd(frame);
+        setTimeout(()=>{item.parentNode.querySelectorAll('.side-item').forEach(x=>x.classList.toggle('on',x.title===activeFor[item.closest('.screen').id]));},900);
+      } else { lastTop=item.offsetTop===from?from:from; go(item.dataset.go); }
+      if(['Customers','Lace','Reports','Measurements'].includes(item.title)) toast(item.title+': same layout pattern, shown in the full build');
+    } else toast(item.title+' (Owner only): opens in the full build');
+    return;
+  }
+  const burger=e.target.closest('.burger');
+  if(burger){ const f=burger.closest('.frame.app');
+    if(f.offsetWidth<=700) f.classList.toggle('open');
+    else { document.querySelectorAll('.frame.app').forEach(x=>x.classList.toggle('collapsed')); setTimeout(placeAll,520); }
+    return;
+  }
+  if(e.target.closest('.scrim')){ e.target.closest('.frame.app').classList.remove('open'); return; }
+  const tab=e.target.closest('.app-tabs [data-tab]');
+  if(tab){ const t=tab.dataset.tab;
+    if(t==='new'){ go('s4'); toast('New lead LS-0145 created'); }
+    else if(t==='more'){ tab.closest('.frame.app').classList.add('open'); }
+    else go(t);
+    return;
+  }
+  if(e.target.closest('.tb-search-ic')) toast('Full-screen search: type an LS no., name or phone');
+});
+
+/* ===== Ripple on press ===== */
+document.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.btn,.pill,.side-item,.switch button,.burger,.app-tabs div,.filters span'); if(!b) return;
+  const r=b.getBoundingClientRect(), s=document.createElement('span'); s.className='rip';
+  s.style.left=(e.clientX-r.left)+'px'; s.style.top=(e.clientY-r.top)+'px';
+  if(getComputedStyle(b).position==='static') b.style.position='relative';
+  b.style.overflow='hidden'; b.appendChild(s); setTimeout(()=>s.remove(),700);
+});
+})();
+</script>
+
+<div id="toast" style="position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(120px);background:var(--crimson-deep);color:#fff;padding:11px 22px;border-radius:30px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .3s;z-index:99;border:1px solid var(--gold)"></div>
+
+<script>
+// ---------- navigation (prototype behaviour) ----------
+const go = id => {
+  document.querySelectorAll('.switch > button').forEach(x=>x.classList.toggle('on',x.dataset.s===id));
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+const toast = msg => {
+  const t=document.getElementById('toast'); t.textContent=msg;
+  t.style.transform='translateX(-50%) translateY(0)';
+  clearTimeout(t._h); t._h=setTimeout(()=>t.style.transform='translateX(-50%) translateY(120px)',2200);
+};
+document.querySelectorAll('.switch > button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.s)));
+
+// top menu links → screens
+const navMap={Dashboard:'s2',Leads:'s3',Customers:'s3',Fabric:'s5',Lace:'s5',Reports:'s2'};
+document.querySelectorAll('.topbar nav a').forEach(a=>{
+  a.style.cursor='pointer';
+  a.addEventListener('click',()=>{ go(navMap[a.textContent.trim()]); if(['Customers','Lace','Reports'].includes(a.textContent.trim())) toast(a.textContent.trim()+' screen: same layout pattern, shown in the full build'); });
+});
+// login → dashboard
+document.querySelector('#s1 .lform .btn').addEventListener('click',()=>{go('s2');toast('Signed in as Owner');});
+// "New lead" pills
+document.querySelectorAll('.pill.solid').forEach(p=>{p.style.cursor='pointer';p.addEventListener('click',()=>{
+  if(p.textContent.includes('Add stock')) return toast('Opens "Add stock": pick a fabric, enter qty, supplier and date. The ledger updates instantly.');
+  go('s4'); toast('New lead LS-0145 created. Fill in order, measurements and colours.');});});
+// any LS row / card → lead detail
+document.querySelectorAll('tr').forEach(tr=>{ if(tr.querySelector('.ls')){tr.style.cursor='pointer';tr.addEventListener('click',()=>{go('s4');toast('Opened '+tr.querySelector('.ls').textContent);});}});
+document.querySelectorAll('.m-card').forEach(c=>{ if(c.querySelector('.ls')){c.style.cursor='pointer';c.addEventListener('click',()=>toast('Opens '+c.querySelector('.ls').textContent+' on the phone'));}});
+// dashboard stat tiles → leads list
+document.querySelectorAll('#s2 .stat').forEach(s=>{s.style.cursor='pointer';s.addEventListener('click',()=>{
+  const l=s.querySelector('span').textContent; if(l==='Low stock'){go('s5');} else {go('s3');} toast('Filtered: '+l);});});
+document.querySelectorAll('#s2 .link').forEach(a=>{a.style.cursor='pointer';a.addEventListener('click',()=>go(a.textContent.includes('Stock')?'s5':'s3'));});
+// search box
+document.querySelectorAll('.search').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){go('s4');toast('Search "'+(i.value||'LS-0142')+'" → 1 match');}}));
+
+// filter chips & tabs toggle
+document.querySelectorAll('.filters').forEach(f=>f.querySelectorAll('span').forEach(sp=>{sp.style.cursor='pointer';sp.addEventListener('click',()=>{
+  f.querySelectorAll('span').forEach(x=>x.classList.remove('on')); sp.classList.add('on');
+  if(sp.textContent.includes('Copy from')) toast('Measurements copied from LS-0098. Edit as needed.');
+});}));
+document.querySelectorAll('.tabs span').forEach(t=>{t.style.cursor='pointer';t.addEventListener('click',()=>{
+  t.parentNode.querySelectorAll('span').forEach(x=>x.classList.remove('on'));t.classList.add('on');
+  if(!t.textContent.includes('Measurements')) toast(t.textContent+' tab: fields from the plan (shown in the full build)');});});
+// Yes/No toggles
+document.querySelectorAll('.yn').forEach(y=>y.querySelectorAll('i').forEach(i=>{i.style.cursor='pointer';i.addEventListener('click',()=>{y.querySelectorAll('i').forEach(x=>x.classList.remove('y'));i.classList.add('y');});}));
+
+// stage tracker: "Mark done" advances
+const stageBtn=document.querySelector('#s4 .btn.gold');
+stageBtn.addEventListener('click',()=>{
+  const sts=[...document.querySelectorAll('#s4 .st')]; const i=sts.findIndex(s=>s.classList.contains('now')); if(i<0) return;
+  const today=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  const cur=sts[i]; cur.classList.replace('now','done'); cur.querySelector('.c').textContent='✓'; cur.querySelector('small')?cur.querySelector('small').textContent=today:cur.insertAdjacentHTML('beforeend','<small>'+today+'</small>');
+  const name=cur.childNodes[1].textContent.trim();
+  if(sts[i+1]){ sts[i+1].classList.add('now'); const nm=sts[i+1].childNodes[1].textContent.trim();
+    stageBtn.textContent=sts[i+1].querySelector('small')&&nm==='Shipping'?'Enter tracking no. & mark shipped ✓':'Mark "'+nm+'" done ✓';
+    toast('"'+name+'" marked done on '+today+' · saved to history');
+  } else { stageBtn.textContent='Delivered ✓'; stageBtn.disabled=true; toast('Shipped with tracking no. DTDC 7741… · customer can be notified'); }
+});
+// lead header buttons
+document.querySelectorAll('#s4 .lead-head .btn').forEach(b=>b.addEventListener('click',()=>{
+  if(b.textContent.includes('Print')) go('s6'); else if(b.textContent.includes('Reuse')) toast('New lead LS-0145 created from LS-0142 (measurements, colours and design copied)'); else toast('Edit mode: fields become editable');}));
+// stock row actions
+document.querySelectorAll('#s5 td:last-child').forEach(td=>{td.style.cursor='pointer';td.addEventListener('click',e=>{e.stopPropagation();toast('＋ Add · − Use (link to an LS) · ↩ Return. Each one is logged with user and time');});});
+document.querySelectorAll('#s5 .sw').forEach(c=>{c.style.cursor='pointer';c.addEventListener('click',()=>toast(c.querySelector('b').textContent+': opens the movement history for this item'));});
+document.querySelectorAll('.pill:not(.solid)').forEach(p=>{p.style.cursor='pointer';p.addEventListener('click',()=>toast(p.textContent.includes('Export')?'Downloads Fabric_Stock_19-Dec-2026.xlsx':'Opens the stock sheet'));});
+</script>
+</body>
+</html>
