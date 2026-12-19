@@ -1,0 +1,75 @@
+<?php
+declare(strict_types=1);
+
+// [method, path, handler, public?]
+return [
+    // auth
+    ['POST', '/auth/login',            [AuthController::class, 'login'], true],
+    ['POST', '/auth/refresh',          [AuthController::class, 'refresh'], true],
+    ['POST', '/auth/logout',           [AuthController::class, 'logout'], true],
+    ['POST', '/auth/change-password',  [AuthController::class, 'changePassword']],
+    ['GET',  '/me',                    [AuthController::class, 'me']],
+
+    // app bootstrap data, search, dashboard
+    ['GET',  '/meta',                  [MetaController::class, 'all']],
+    ['GET',  '/search',                [SearchController::class, 'search']],
+    ['GET',  '/dashboard',             [DashboardController::class, 'index']],
+
+    // customers
+    ['GET',    '/customers',              [CustomerController::class, 'list']],
+    ['POST',   '/customers',              [CustomerController::class, 'create']],
+    ['GET',    '/customers/{id}',         [CustomerController::class, 'get']],
+    ['PUT',    '/customers/{id}',         [CustomerController::class, 'update']],
+    ['DELETE', '/customers/{id}',         [CustomerController::class, 'delete']],
+    ['POST',   '/customers/{id}/restore', [CustomerController::class, 'restore']],
+
+    // leads
+    ['GET',    '/leads',                          [LeadController::class, 'list']],
+    ['POST',   '/leads',                          [LeadController::class, 'create']],
+    ['GET',    '/leads/{id}',                     [LeadController::class, 'get']],
+    ['PUT',    '/leads/{id}',                     [LeadController::class, 'update']],
+    ['DELETE', '/leads/{id}',                     [LeadController::class, 'delete']],
+    ['POST',   '/leads/{id}/restore',             [LeadController::class, 'restore']],
+    ['POST',   '/leads/{id}/reuse',               [LeadController::class, 'reuse']],
+    ['PUT',    '/leads/{id}/status',              [LeadController::class, 'status']],
+    ['PUT',    '/leads/{id}/stages/{sid}',        [LeadController::class, 'stage']],
+    ['POST',   '/leads/{id}/materials',           [LeadController::class, 'addMaterial']],
+    ['POST',   '/leads/{id}/materials/{mid}/{action}', [LeadController::class, 'materialAction']],
+    ['POST',   '/leads/{id}/attachments',         [AttachmentController::class, 'upload']],
+    ['GET',    '/attachments/{id}',               [AttachmentController::class, 'show']],
+    ['DELETE', '/attachments/{id}',               [AttachmentController::class, 'delete']],
+
+    // fabric & lace
+    ['GET',    '/materials',                [MaterialController::class, 'list']],
+    ['POST',   '/materials',                [MaterialController::class, 'create']],
+    ['GET',    '/materials/{id}',           [MaterialController::class, 'get']],
+    ['PUT',    '/materials/{id}',           [MaterialController::class, 'update']],
+    ['DELETE', '/materials/{id}',           [MaterialController::class, 'delete']],
+    ['POST',   '/materials/{id}/restore',   [MaterialController::class, 'restore']],
+    ['POST',   '/material-categories',      [MaterialController::class, 'createCategory']],
+    ['PUT',    '/material-categories/{id}', [MaterialController::class, 'updateCategory']],
+
+    // stock ledger & reports
+    ['POST', '/stock/transactions',            [StockController::class, 'post']],
+    ['POST', '/stock/transactions/{id}/void',  [StockController::class, 'void']],
+    ['GET',  '/stock/daily',                   [StockController::class, 'daily']],
+    ['GET',  '/stock/totals',                  [StockController::class, 'totals']],
+
+    // catalogue (Owner)
+    ['POST', '/categories',                [CatalogController::class, 'createCategory']],
+    ['PUT',  '/categories/{id}',           [CatalogController::class, 'updateCategory']],
+    ['POST', '/measurement-fields',        [CatalogController::class, 'createField']],
+    ['PUT',  '/measurement-fields/{id}',   [CatalogController::class, 'updateField']],
+
+    // admin
+    ['GET',  '/users',                   [UserController::class, 'list']],
+    ['POST', '/users',                   [UserController::class, 'create']],
+    ['PUT',  '/users/{id}',              [UserController::class, 'update']],
+    ['POST', '/users/{id}/password',     [UserController::class, 'resetPassword']],
+    ['GET',  '/roles',                   [UserController::class, 'roles']],
+    ['PUT',  '/roles/{id}/permissions',  [UserController::class, 'setRolePermissions']],
+    ['GET',  '/settings',                [AdminController::class, 'settings']],
+    ['PUT',  '/settings',                [AdminController::class, 'saveSettings']],
+    ['GET',  '/audit',                   [AdminController::class, 'audit']],
+    ['GET',  '/trash',                   [AdminController::class, 'trash']],
+];
