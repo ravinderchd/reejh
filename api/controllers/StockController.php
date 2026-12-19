@@ -83,7 +83,7 @@ final class StockController
               GROUP BY m.id ORDER BY m.kind, c.name, m.name", $p);
         foreach ($rows as &$r) $r['closing'] = round((float) $r['opening'] + (float) $r['qty_in'] - (float) $r['qty_out'], 2);
         unset($r);
-        $entries = Db::all("SELECT t.id, t.txn_type, t.qty, t.note, t.created_at, t.voided_at, m.name, m.unit, m.kind, u.name AS user_name, l.lead_no
+        $entries = Db::all("SELECT t.id, t.txn_type, t.qty, t.note, t.created_at, t.voided_at, t.lead_id, m.name, m.color, m.unit, m.kind, u.name AS user_name, l.lead_no
                               FROM stock_transactions t JOIN materials m ON m.id = t.material_id
                          LEFT JOIN users u ON u.id = t.user_id LEFT JOIN leads l ON l.id = t.lead_id
                              WHERE t.txn_date = ? AND t.txn_type NOT IN ('RESERVE','UNRESERVE')" . ($kindSql ? ' AND m.kind = ?' : '') . "

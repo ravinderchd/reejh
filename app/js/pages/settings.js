@@ -1,0 +1,227 @@
+import { get, post, put } from '../api.js';
+import { store, can } from '../store.js';
+import { esc, fmt, icon, modal, busy, toast, stagger, skeleton, empty, $, $$ } from '../ui.js';
+
+const TABS = [
+  ['users', 'Users', 'users.manage'], ['roles', 'Roles & permissions', 'users.manage'],
+  ['categories', 'Product categories', 'catalog.manage'], ['fields', 'Measurement fields', 'catalog.manage'],
+  ['materials', 'Stock categories', 'materials.manage'], ['business', 'Business & rules', 'settings.manage'],
+];
+const SECTIONS = { shirt: 'Shirt / Top', bottom: 'Bottom', dupatta: 'Dupatta', other: 'Other' };
+const TYPES = { number: 'Number (inches)', yesno: 'Yes / No', select: 'Dropdown', text: 'Short text', longtext: 'Long text' };
+
+async function refreshMeta() { store.meta = await get('/meta'); }
+
+export async function render(ctx) {
+  const allowed = TABS.filter(t => can(t[2]));
+  if (!allowed.length) { ctx.title('Settings'); ctx.view.innerHTML = `<div class="panel">${empty('No access', ' Your role cannot change settings.')}</div>`; return; }
+  const tab = allowed.find(t => t[0] === ctx.params[0]) || (ctx.params[0] ? null : allowed.find(t => t[2] !== 'users.manage') || allowed[0]);
+  if (!tab) return ctx.go('#/settings/' + allowed[0][0]);
+  const isAccess = tab[2] === 'users.manage';
+  const group = allowed.filter(t => (t[2] === 'users.manage') === isAccess);
+  ctx.title(isAccess ? 'Users & access' : 'Settings', (isAccess ? 'Users & access / ' : 'Settings / ') + tab[1]);
+
+  ctx.view.innerHTML = `<section class="panel">
+    <div class="tabs" style="margin-bottom:18px">${group.map(t => `<a href="#/settings/${t[0]}" class="tab ${t === tab ? 'on' : ''}">${t[1]}</a>`).join('')}</div>
+    <div id="tabbody">${skeleton(5)}</div></section>`;
+  const body = $('#tabbody', ctx.view);
+  const fn = { users, roles, categories, fields, materials, business }[tab[0]];
+  try { await fn(ctx, body); } catch (e) { if (ctx.alive()) body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  stagger(body, 'tbody tr, .perm-mod');
+}
+
+// ------------------------------------------------------------------ users
+async function users(ctx, body) {
+  const [list, r] = await Promise.all([get('/users'), get('/roles')]);
+  if (!ctx.alive()) return;
+  body.innerHTML = `<div class="row" style="margin-bottom:12px"><p class="muted">People who can sign in. New users must change their password on first login.</p>
+      <span class="spacer"></span><button class="btn sm" data-add>＋ Add user</button></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Phone</th><th>Last login</th><th>Status</th><th></th></tr></thead><tbody>
+    ${list.map(u => `<tr><td><b>${esc(u.name)}</b>${+u.id === +store.user.id ? ' <span class="chip">You</span>' : ''}</td><td>${esc(u.username)}</td>
+      <td><span class="chip ${u.role === 'owner' ? 'gold' : ''}">${esc(u.role_name)}</span></td><td>${esc(fmt.phone(u.phone) || '—')}</td>
+      <td class="muted nowrap">${u.last_login_at ? fmt.dt(u.last_login_at) : 'Never'}</td>
+      <td>${+u.is_active ? (+u.must_change_password ? '<span class="chip amber">Must change password</span>' : '<span class="chip green">Active</span>') : '<span class="chip red">Disabled</span>'}</td>
+      <td class="nowrap"><button class="btn plain sm" data-edit="${u.id}">${icon('edit')} Edit</button><button class="btn plain sm" data-pw="${u.id}">Reset password</button></td></tr>`).join('')}
+    </tbody></table></div>`;
+  $('[data-add]', body).onclick = () => userForm(ctx, r.roles);
+  $$('[data-edit]', body).forEach(b => b.onclick = () => userForm(ctx, r.roles, list.find(u => +u.id === +b.dataset.edit)));
+  $$('[data-pw]', body).forEach(b => b.onclick = () => {
+    const u = list.find(x => +x.id === +b.dataset.pw);
+    modal({
+      title: 'Reset password · ' + u.name,
+      body: `<form class="form" id="pf"><div class="fld"><label>New password (min 8 characters)</label><input class="inp" name="password" type="text" autocomplete="new-password"></div>
+        <p class="hint">${esc(u.name)} will be asked to choose their own password at next sign-in. They are signed out everywhere now.</p></form>`,
+      foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Reset</button>`,
+      onMount: (el, close) => $('[data-save]', el).onclick = async (e) => {
+        try { await busy(e.currentTarget, () => post(`/users/${u.id}/password`, { password: $('#pf', el).password.value })); close(); toast('Password reset'); ctx.reload(); } catch { /* shown */ }
+      },
+    });
+  });
+}
+
+function userForm(ctx, roles, u = null) {
+  modal({
+    title: u ? 'Edit ' + u.name : 'Add user',
+    body: `<form class="form" id="uf"><div class="fgrid">
+      <div class="fld"><label>Full name <span class="req">*</span></label><input class="inp" name="name" value="${esc(u?.name)}"></div>
+      <div class="fld"><label>Username <span class="req">*</span></label><input class="inp" name="username" value="${esc(u?.username)}" ${u ? 'disabled' : ''} autocapitalize="none"></div>
+      <div class="fld"><label>Role</label><select class="inp" name="role_id">${roles.map(r => `<option value="${r.id}" ${+u?.role_id === +r.id || (!u && r.code === 'staff') ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Phone</label><input class="inp" name="phone" inputmode="tel" value="${esc(u?.phone)}"></div>
+      <div class="fld"><label>Email</label><input class="inp" name="email" type="email" value="${esc(u?.email)}"></div>
+      ${u ? `<div class="fld"><label>Status</label><select class="inp" name="is_active"><option value="1" ${+u.is_active ? 'selected' : ''}>Active</option><option value="0" ${+u.is_active ? '' : 'selected'}>Disabled (cannot sign in)</option></select></div>`
+          : `<div class="fld"><label>Temporary password <span class="req">*</span></label><input class="inp" name="password" type="text" autocomplete="new-password" placeholder="min 8 characters"></div>`}
+      </div></form>`,
+    foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>${u ? 'Save' : 'Add user'}</button>`,
+    onMount: (el, close) => $('[data-save]', el).onclick = async (e) => {
+      const v = Object.fromEntries(new FormData($('#uf', el)));
+      try { await busy(e.currentTarget, () => u ? put('/users/' + u.id, v) : post('/users', v)); close(); toast(u ? 'Saved' : 'User added ✦'); ctx.reload(); } catch { /* shown */ }
+    },
+  });
+}
+
+// ------------------------------------------------------------------ roles
+async function roles(ctx, body) {
+  const r = await get('/roles');
+  if (!ctx.alive()) return;
+  const mods = [...new Set(r.permissions.map(p => p.module))];
+  let roleId = +(sessionStorage.getItem('rc_role_tab') || r.roles.find(x => x.code !== 'owner')?.id || r.roles[0].id);
+  const draw = () => {
+    const role = r.roles.find(x => +x.id === roleId) || r.roles[0];
+    const locked = role.code === 'owner';
+    body.innerHTML = `<div class="row" style="margin-bottom:14px"><div class="seg">${r.roles.map(x => `<button class="${+x.id === +role.id ? 'on' : ''}" data-role="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+        <span class="spacer"></span>${locked ? '<span class="chip gold">Owner always has every permission</span>' : '<button class="btn sm" data-save>Save permissions</button>'}</div>
+      ${role.description ? `<p class="muted" style="margin-bottom:14px">${esc(role.description)}</p>` : ''}
+      <div class="perm-grid">${mods.map(m => `<div class="perm-mod"><div class="eyebrow">${esc(m)}</div>
+        ${r.permissions.filter(p => p.module === m).map(p => `<label class="check"><input type="checkbox" value="${p.code}" ${role.permissions.includes(p.code) ? 'checked' : ''} ${locked ? 'disabled' : ''}>
+          <span>${esc(p.name)}</span></label>`).join('')}</div>`).join('')}</div>`;
+    $$('[data-role]', body).forEach(b => b.onclick = () => { roleId = +b.dataset.role; sessionStorage.setItem('rc_role_tab', roleId); draw(); });
+    $('[data-save]', body)?.addEventListener('click', async (e) => {
+      const permissions = $$('.perm-grid input:checked', body).map(i => i.value);
+      try { await busy(e.currentTarget, () => put(`/roles/${role.id}/permissions`, { permissions })); role.permissions = permissions; toast(role.name + ' permissions saved ✦'); } catch { /* shown */ }
+    });
+  };
+  draw();
+}
+
+// ------------------------------------------------------------------ product categories
+async function categories(ctx, body) {
+  await refreshMeta();
+  if (!ctx.alive()) return;
+  const { collections, categories: cats } = store.meta;
+  body.innerHTML = `<p class="muted" style="margin-bottom:12px">What customers can order. Hidden categories stay on old orders but cannot be picked for new ones.</p>
+    <div class="grid2">${collections.map(c => `<div><div class="row" style="margin-bottom:8px"><h3 class="serif" style="font-size:22px">${esc(c.name)}</h3><span class="spacer"></span>
+        <button class="btn ghost sm" data-add="${c.id}">＋ Add</button></div>
+      <div class="tbl-wrap"><table><tbody>${cats.filter(x => +x.collection_id === +c.id).map(x => `<tr class="${+x.is_active ? '' : 'muted'}">
+        <td><b>${esc(x.name)}</b>${+x.has_custom_type ? ' <span class="chip">asks for type</span>' : ''}${+x.is_active ? '' : ' <span class="chip">Hidden</span>'}</td>
+        <td class="num"><button class="btn plain sm" data-edit="${x.id}">${icon('edit')}</button></td></tr>`).join('')}</tbody></table></div></div>`).join('')}</div>`;
+  const form = (x, collection_id) => modal({
+    title: x ? 'Edit ' + x.name : 'New category',
+    body: `<form class="form" id="cf"><div class="fld"><label>Name <span class="req">*</span></label><input class="inp" name="name" value="${esc(x?.name)}"></div>
+      <label class="check"><input type="checkbox" name="has_custom_type" ${+x?.has_custom_type ? 'checked' : ''}><span>Ask staff to type what the item is (like "Others")</span></label>
+      ${x ? `<label class="check"><input type="checkbox" name="is_active" ${+x.is_active ? 'checked' : ''}><span>Available for new orders</span></label>` : ''}</form>`,
+    foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Save</button>`,
+    onMount: (el, close) => $('[data-save]', el).onclick = async (e) => {
+      const f = $('#cf', el);
+      const v = { name: f.name.value, has_custom_type: f.has_custom_type.checked ? 1 : 0 };
+      if (x) v.is_active = f.is_active.checked ? 1 : 0; else v.collection_id = collection_id;
+      try { await busy(e.currentTarget, () => x ? put('/categories/' + x.id, v) : post('/categories', v)); close(); toast('Saved'); ctx.reload(); } catch { /* shown */ }
+    },
+  });
+  $$('[data-add]', body).forEach(b => b.onclick = () => form(null, +b.dataset.add));
+  $$('[data-edit]', body).forEach(b => b.onclick = () => form(cats.find(x => +x.id === +b.dataset.edit)));
+}
+
+// ------------------------------------------------------------------ measurement fields
+async function fields(ctx, body) {
+  await refreshMeta();
+  if (!ctx.alive()) return;
+  const list = store.meta.fields, colls = store.meta.collections;
+  const sec = ctx.query.get('section') || 'shirt';
+  body.innerHTML = `<div class="row" style="margin-bottom:12px"><div class="seg">${Object.entries(SECTIONS).map(([k, l]) => `<button class="${k === sec ? 'on' : ''}" data-sec="${k}">${l}</button>`).join('')}</div>
+      <span class="spacer"></span><button class="btn sm" data-add>＋ Add field</button></div>
+    <p class="muted" style="margin-bottom:12px">Fields shown on the measurement form. Built-in fields can be renamed or hidden but not removed.</p>
+    <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Label</th><th>Type</th><th>For</th><th>Options</th><th></th></tr></thead><tbody>
+    ${list.filter(f => f.section === sec).map(f => `<tr class="${+f.is_active ? '' : 'muted'}"><td class="muted">${f.sort}</td>
+      <td><b>${esc(f.label)}</b>${+f.is_active ? '' : ' <span class="chip">Hidden</span>'}${+f.is_system ? '' : ' <span class="chip gold">Custom</span>'}</td>
+      <td>${TYPES[f.input_type]}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}</td>
+      <td>${f.collection_id ? esc(colls.find(c => +c.id === +f.collection_id)?.name) : 'All'}</td>
+      <td class="muted">${esc((f.options || []).join(', '))}</td>
+      <td class="num"><button class="btn plain sm" data-edit="${f.id}">${icon('edit')}</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No fields</td></tr>'}
+    </tbody></table></div>`;
+  $$('[data-sec]', body).forEach(b => b.onclick = () => ctx.go('#/settings/fields?section=' + b.dataset.sec));
+  const form = (f) => modal({
+    title: f ? 'Edit ' + f.label : 'New measurement field',
+    body: `<form class="form" id="ff"><div class="fgrid">
+      <div class="fld"><label>Label <span class="req">*</span></label><input class="inp" name="label" value="${esc(f?.label)}"></div>
+      <div class="fld"><label>Section</label><select class="inp" name="section" ${+f?.is_system ? 'disabled' : ''}>${Object.entries(SECTIONS).map(([k, l]) => `<option value="${k}" ${(f?.section || sec) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="fld"><label>Type</label><select class="inp" name="input_type" ${+f?.is_system ? 'disabled' : ''}>${Object.entries(TYPES).map(([k, l]) => `<option value="${k}" ${(f?.input_type || 'number') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="fld"><label>Show for</label><select class="inp" name="collection_id"><option value="">All collections</option>${colls.map(c => `<option value="${c.id}" ${+f?.collection_id === +c.id ? 'selected' : ''}>${esc(c.name)} only</option>`).join('')}</select></div>
+      <div class="fld wide" data-opts><label>Dropdown options (comma separated)</label><input class="inp" name="options" value="${esc((f?.options || []).join(', '))}"></div>
+      <div class="fld"><label>Order</label><input class="inp" name="sort" type="number" value="${esc(f?.sort ?? '')}" placeholder="last"></div>
+      ${f ? `<div class="fld"><label>Status</label><select class="inp" name="is_active"><option value="1" ${+f.is_active ? 'selected' : ''}>Shown</option><option value="0" ${+f.is_active ? '' : 'selected'}>Hidden</option></select></div>` : ''}
+    </div></form>`,
+    foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Save</button>`,
+    onMount: (el, close) => {
+      const fm = $('#ff', el), sync = () => $('[data-opts]', el).classList.toggle('hidden', fm.input_type.value !== 'select');
+      fm.input_type.onchange = sync; sync();
+      $('[data-save]', el).onclick = async (e) => {
+        const v = Object.fromEntries(new FormData(fm));
+        if (v.sort === '') delete v.sort;
+        if (v.input_type && v.input_type !== 'select') v.options = '';
+        try { await busy(e.currentTarget, () => f ? put('/measurement-fields/' + f.id, v) : post('/measurement-fields', v)); close(); toast('Saved'); ctx.reload(); } catch { /* shown */ }
+      };
+    },
+  });
+  $('[data-add]', body).onclick = () => form(null);
+  $$('[data-edit]', body).forEach(b => b.onclick = () => form(list.find(x => +x.id === +b.dataset.edit)));
+}
+
+// ------------------------------------------------------------------ stock categories
+async function materials(ctx, body) {
+  await refreshMeta();
+  if (!ctx.alive()) return;
+  const cats = store.meta.material_categories;
+  body.innerHTML = `<p class="muted" style="margin-bottom:12px">Groups for fabric and lace on the stock pages.</p>
+    <div class="grid2">${['fabric', 'lace'].map(k => `<div><div class="row" style="margin-bottom:8px"><h3 class="serif" style="font-size:22px">${k === 'fabric' ? 'Fabric' : 'Lace'}</h3><span class="spacer"></span>
+      <button class="btn ghost sm" data-add="${k}">＋ Add</button></div>
+      <div class="tbl-wrap"><table><tbody>${cats.filter(c => c.kind === k).map(c => `<tr class="${+c.is_active ? '' : 'muted'}"><td><b>${esc(c.name)}</b>${+c.is_active ? '' : ' <span class="chip">Hidden</span>'}</td>
+        <td class="num"><button class="btn plain sm" data-edit="${c.id}">${icon('edit')}</button></td></tr>`).join('') || '<tr><td class="muted">None yet</td></tr>'}</tbody></table></div></div>`).join('')}</div>`;
+  const form = (c, kind) => modal({
+    title: c ? 'Edit ' + c.name : `New ${kind} category`,
+    body: `<form class="form" id="mf"><div class="fld"><label>Name <span class="req">*</span></label><input class="inp" name="name" value="${esc(c?.name)}"></div>
+      ${c ? `<label class="check"><input type="checkbox" name="is_active" ${+c.is_active ? 'checked' : ''}><span>Shown on stock pages</span></label>` : ''}</form>`,
+    foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Save</button>`,
+    onMount: (el, close) => $('[data-save]', el).onclick = async (e) => {
+      const f = $('#mf', el), v = { name: f.name.value };
+      if (c) v.is_active = f.is_active.checked ? 1 : 0; else v.kind = kind;
+      try { await busy(e.currentTarget, () => c ? put('/material-categories/' + c.id, v) : post('/material-categories', v)); close(); toast('Saved'); ctx.reload(); } catch { /* shown */ }
+    },
+  });
+  $$('[data-add]', body).forEach(b => b.onclick = () => form(null, b.dataset.add));
+  $$('[data-edit]', body).forEach(b => b.onclick = () => form(cats.find(x => +x.id === +b.dataset.edit)));
+}
+
+// ------------------------------------------------------------------ business settings
+async function business(ctx, body) {
+  const rows = await get('/settings');
+  if (!ctx.alive()) return;
+  const v = Object.fromEntries(rows.map(r => [r.key, r.value]));
+  const stages = store.meta.stages;
+  const inp = (k, label, extra = '') => `<div class="fld"><label>${label}</label><input class="inp" name="${k}" value="${esc(v[k])}" ${extra}></div>`;
+  body.innerHTML = `<form class="form" id="sf" style="max-width:760px">
+    <div class="eyebrow">Business</div>
+    <div class="fgrid">${inp('business_name', 'Business name')}${inp('business_phone', 'Phone (on printouts)', 'inputmode="tel"')}
+      <div class="fld wide"><label>Address (on printouts)</label><textarea class="inp" name="business_address" rows="2">${esc(v.business_address)}</textarea></div></div>
+    <div class="eyebrow" style="margin-top:10px">Orders</div>
+    <div class="fgrid">${inp('delivery_alert_days', 'Warn when delivery is within (days)', 'type="number" min="0" max="60"')}
+      <div class="fld"><label>Hide customer phone on workshop copy</label><select class="inp" name="print_hide_phone"><option value="1" ${v.print_hide_phone === '1' ? 'selected' : ''}>Yes</option><option value="0" ${v.print_hide_phone === '1' ? '' : 'selected'}>No</option></select></div></div>
+    <div class="eyebrow" style="margin-top:10px">Stock</div>
+    <div class="fgrid">${inp('default_min_qty_metre', 'Default low-stock level (metres)', 'type="number" step="0.5" min="0"')}${inp('default_min_qty_piece', 'Default low-stock level (pieces)', 'type="number" min="0"')}
+      <div class="fld"><label>Reserved fabric counts as used at stage</label><select class="inp" name="reserve_converts_at">${stages.map(s => `<option value="${s.code}" ${v.reserve_converts_at === s.code ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Allow stock to go below zero</label><select class="inp" name="allow_negative_stock"><option value="0" ${v.allow_negative_stock === '1' ? '' : 'selected'}>No (recommended)</option><option value="1" ${v.allow_negative_stock === '1' ? 'selected' : ''}>Yes, for people who can adjust stock</option></select></div></div>
+    <div class="row" style="margin-top:8px"><span class="spacer"></span><button class="btn" type="button" data-save>Save settings</button></div></form>`;
+  $('[data-save]', body).onclick = async (e) => {
+    const data = Object.fromEntries(new FormData($('#sf', body)));
+    try { await busy(e.currentTarget, () => put('/settings', data)); await refreshMeta(); window.__rcAlertDays = +store.meta.settings.delivery_alert_days || 3; toast('Settings saved ✦'); } catch { /* shown */ }
+  };
+}

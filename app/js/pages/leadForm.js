@@ -1,0 +1,292 @@
+import { get, post, put, qs } from '../api.js';
+import { store, can, meta } from '../store.js';
+import { esc, fmt, toast, busy, modal, debounce, colorFor, statusChip, skeleton, $, $$ } from '../ui.js';
+
+const SECTIONS = [['shirt', 'Shirt'], ['bottom', 'Bottom'], ['dupatta', 'Dupatta'], ['other', 'Other']];
+const PIECES = [['shirt', 'Shirt / Kameez'], ['bottom', 'Bottom'], ['dupatta', 'Dupatta'], ['contrast', 'Contrast']];
+const DESIGN = [['outfit_description', 'Outfit design description'], ['neck_design', 'Neck design'], ['sleeve_design', 'Sleeve design'],
+  ['bottom_style', 'Bottom style'], ['dupatta_details', 'Dupatta details'], ['embroidery_details', 'Embroidery / hand & machine work'],
+  ['lace_details', 'Lace details'], ['fabric_specs', 'Fabric specifications'], ['stitching_instructions', 'Stitching instructions'],
+  ['additional_customization', 'Additional customisation']];
+
+export async function render(ctx) {
+  const id = ctx.params[0] ? +ctx.params[0] : null;
+  ctx.title(id ? 'Edit lead' : 'New lead', 'Leads');
+  ctx.view.innerHTML = skeleton(4) + skeleton(6);
+
+  let lead = null, customer = null;
+  if (id) {
+    lead = await get('/leads/' + id);
+    customer = { id: lead.customer_id, name: lead.customer_name, phone: lead.customer_phone, city: lead.customer_city };
+    ctx.title('Edit ' + lead.lead_no, 'Leads / ' + lead.lead_no);
+  } else if (ctx.query.get('customer')) {
+    const c = await get('/customers/' + ctx.query.get('customer'));
+    customer = { id: c.id, name: c.name, phone: c.phone, city: c.city };
+  }
+  if (!ctx.alive()) return;
+
+  const L = lead || {};
+  let collectionId = +(L.collection_id || 1);
+  const m = store.meta;
+
+  ctx.view.innerHTML = `
+  <form id="lf" class="form" novalidate autocomplete="off">
+    <section class="panel">
+      <div class="ph">${id ? `<span><span class="ls" style="font-size:26px">${esc(L.lead_no)}</span> ${statusChip(L.status)}</span>` : 'New lead <small>LS number is created automatically</small>'}
+        <span class="row"><button type="button" class="btn ghost sm" data-copy>↺ Copy from previous order</button></span></div>
+      <div id="cust"></div>
+    </section>
+
+    <section class="panel">
+      <div class="tabs" id="ftabs">
+        <span class="tab on" data-tab="order">Order</span><span class="tab" data-tab="meas">Measurements</span>
+        <span class="tab" data-tab="colors">Colours</span><span class="tab" data-tab="design">Design</span></div>
+
+      <div data-pane="order" class="form">
+        <div class="row">
+          <div class="seg" id="coll">${m.collections.map(c => `<button type="button" data-coll="${c.id}" class="${+c.id === collectionId ? 'on' : ''}">${esc(c.name.replace(' Collection', ''))}</button>`).join('')}</div>
+        </div>
+        <div class="fgrid">
+          <div class="fld"><label>Category <span class="req">*</span></label><select class="inp" name="category_id" id="cat"></select></div>
+          <div class="fld" id="ctype-wrap"><label>Type <span class="req">*</span></label><input class="inp" name="custom_type" value="${esc(L.custom_type)}" placeholder="e.g. Shawl, Shirt, Gown"></div>
+          <div class="fld"><label>Package items</label><input class="inp" name="package_items" value="${esc(L.package_items)}" placeholder="e.g. Suit + Dupatta + 2 Pants"></div>
+          <div class="fld"><label>Enquiry date</label><input class="inp" type="date" name="enquiry_date" value="${esc(L.enquiry_date || (id ? '' : fmt.today()))}"></div>
+          <div class="fld"><label>Order confirmed on</label><input class="inp" type="date" name="order_date" value="${esc(L.order_date)}"></div>
+          <div class="fld"><label>Delivery date</label><input class="inp" type="date" name="delivery_date" value="${esc(L.delivery_date)}"></div>
+          <div class="fld"><label>Shipping city</label><input class="inp" name="shipping_city" value="${esc(L.shipping_city ?? customer?.city ?? '')}"></div>
+          <div class="fld"><label>Assigned to</label><select class="inp" name="assigned_to"><option value="">—</option>${m.assignees.map(u => `<option value="${u.id}" ${+L.assigned_to === +u.id || (!id && +u.id === +store.user.id && store.user.role === 'manager') ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
+          ${can('leads.view_amount') ? `<div class="fld"><label>Order amount (₹)</label><input class="inp" type="number" step="0.01" min="0" name="total_amount" value="${esc(L.total_amount ?? '')}"></div>` : ''}
+          <div class="fld wide"><label>Order description</label><textarea class="inp" name="description" rows="3">${esc(L.description)}</textarea></div>
+          <div class="fld wide"><label>Notes</label><textarea class="inp" name="notes" rows="2">${esc(L.notes)}</textarea></div>
+        </div>
+      </div>
+
+      <div data-pane="meas" class="hidden">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px">
+          <div class="filters" id="msec">${SECTIONS.map(([k, l], i) => `<button type="button" class="fchip ${i ? '' : 'on'}" data-sec="${k}">${l}</button>`).join('')}</div>
+          <span class="hint">All measurements in inches</span></div>
+        <div id="mpanes"></div>
+      </div>
+
+      <div data-pane="colors" class="hidden form">
+        ${PIECES.map(([k, l]) => {
+          const c = (L.colors || []).find(x => x.piece === k) || {};
+          return `<div class="color-row">
+            <div class="fld"><span class="lb">${l}</span><span class="hint">${k === 'contrast' ? 'optional' : 'piece'}</span></div>
+            <div class="fld"><label>Colour name</label><input class="inp" name="c_${k}_name" value="${esc(c.color_name)}" placeholder="e.g. Rani Pink"></div>
+            <div class="fld"><label>Code / ref no.</label><input class="inp" name="c_${k}_code" value="${esc(c.color_code)}" placeholder="#214"></div>
+            <div class="fld"><label>Description</label><input class="inp" name="c_${k}_desc" value="${esc(c.description)}"></div>
+            <div class="swatch" data-sw="${k}"></div></div>`;
+        }).join('')}
+        <div class="fld"><label>Other colour notes</label><input class="inp" name="c_other_desc" value="${esc((L.colors || []).find(x => x.piece === 'other')?.description)}"></div>
+      </div>
+
+      <div data-pane="design" class="hidden"><div class="fgrid">
+        ${DESIGN.map(([k, l]) => `<div class="fld"><label>${l}</label><textarea class="inp" name="d_${k}" rows="3">${esc(L.design?.[k])}</textarea></div>`).join('')}
+      </div></div>
+    </section>
+
+    <div class="form-actions">
+      <a class="btn plain" href="${id ? '#/leads/' + id : '#/leads'}">Cancel</a>
+      <button class="btn" type="submit">${id ? 'Save changes' : 'Create lead'}</button>
+    </div>
+  </form>`;
+
+  const form = $('#lf');
+
+  // ---------------- customer picker ----------------
+  const custBox = $('#cust');
+  const drawCustomer = () => {
+    if (customer) {
+      custBox.innerHTML = `<div class="row" style="gap:14px">
+        <div class="avatar" style="width:44px;height:44px">${esc(customer.name[0]?.toUpperCase() || '?')}</div>
+        <div style="flex:1;min-width:0"><b style="font-size:16px">${esc(customer.name)}</b>
+          <span class="sub-line">${esc(fmt.phone(customer.phone))}${customer.city ? ' · ' + esc(customer.city) : ''}${customer.id ? '' : ' · <b style="color:var(--ruby)">new customer</b>'}</span></div>
+        <button type="button" class="btn ghost sm" data-change>Change</button></div>`;
+      $('[data-change]', custBox).onclick = () => { customer = null; drawCustomer(); };
+      $('[data-copy]').classList.toggle('hidden', !customer.id);
+    } else {
+      $('[data-copy]').classList.add('hidden');
+      custBox.innerHTML = `<div class="fgrid">
+        <div class="fld" style="position:relative;grid-column:span 2"><label>Customer <span class="req">*</span></label>
+          <input class="inp" name="customer" id="csearch" placeholder="Search by name or phone, or type a new phone number">
+          <div class="dropdown hidden" id="cdd" style="left:0;right:auto;width:100%"></div></div>
+        <div class="fld" style="align-self:end"><button type="button" class="btn ghost" data-newc>＋ New customer</button></div></div>
+        <div id="newc" class="fgrid hidden" style="margin-top:12px">
+          <div class="fld"><label>Name <span class="req">*</span></label><input class="inp" name="nc_name"></div>
+          <div class="fld"><label>Phone <span class="req">*</span></label><input class="inp" name="nc_phone" inputmode="tel"></div>
+          <div class="fld"><label>City</label><input class="inp" name="nc_city"></div>
+          <div class="fld"><label>Alternate phone</label><input class="inp" name="nc_alt_phone" inputmode="tel"></div></div>`;
+      const s = $('#csearch'), dd = $('#cdd');
+      const showNew = (prefill) => {
+        $('#newc').classList.remove('hidden');
+        if (prefill) { const digits = prefill.replace(/\D/g, ''); if (digits.length >= 6) form.nc_phone.value = prefill; else form.nc_name.value = prefill; }
+        dd.classList.add('hidden');
+        (form.nc_name.value ? form.nc_phone : form.nc_name).focus();
+      };
+      $('[data-newc]', custBox).onclick = () => showNew(s.value.trim());
+      s.oninput = debounce(async () => {
+        const q = s.value.trim();
+        if (q.length < 2) return dd.classList.add('hidden');
+        const r = await get('/customers' + qs({ q, per: 8 }));
+        dd.innerHTML = r.rows.map(c => `<div class="di" data-c='${esc(JSON.stringify({ id: c.id, name: c.name, phone: c.phone, city: c.city }))}'>
+            <span style="flex:1">${esc(c.name)}<span class="sub-line">${esc(fmt.phone(c.phone))} · ${esc(c.city || '')} · ${c.orders} order(s)</span></span></div>`).join('')
+          + `<div class="di" data-new><b style="color:var(--ruby)">＋ Add “${esc(q)}” as a new customer</b></div>`;
+        dd.classList.remove('hidden');
+        $$('[data-c]', dd).forEach(x => x.onclick = () => {
+          customer = JSON.parse(x.dataset.c); drawCustomer();
+          if (!form.shipping_city.value && customer.city) form.shipping_city.value = customer.city;
+        });
+        $('[data-new]', dd).onclick = () => showNew(q);
+      }, 250);
+      s.onblur = () => setTimeout(() => dd.classList.add('hidden'), 200);
+    }
+  };
+  drawCustomer();
+
+  // ---------------- tabs ----------------
+  $$('#ftabs .tab').forEach(t => t.onclick = () => {
+    $$('#ftabs .tab').forEach(x => x.classList.toggle('on', x === t));
+    $$('[data-pane]', form).forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t.dataset.tab));
+  });
+
+  // ---------------- collection → categories + measurement fields ----------------
+  const drawCategories = () => {
+    const cats = m.categories.filter(c => +c.collection_id === collectionId && (+c.is_active || +c.id === +L.category_id));
+    $('#cat').innerHTML = `<option value="">Choose…</option>` + cats.map(c => `<option value="${c.id}" data-custom="${c.has_custom_type}" ${+c.id === +L.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+    toggleType();
+  };
+  const toggleType = () => {
+    const opt = $('#cat').selectedOptions[0];
+    $('#ctype-wrap').classList.toggle('hidden', !(opt && opt.dataset.custom === '1'));
+  };
+  $('#cat').onchange = toggleType;
+
+  const values = { ...(L.measurements || {}) };
+  const readMeas = () => $$('[data-mf]', form).forEach(i => (values[i.dataset.mf] = i.value));
+  let currentSec = 'shirt';
+  const drawMeasurements = () => {
+    $('#mpanes').innerHTML = SECTIONS.map(([sec]) => {
+      const fields = meta.fields(sec, collectionId);
+      const shortF = fields.filter(f => f.input_type !== 'longtext'), longF = fields.filter(f => f.input_type === 'longtext');
+      return `<div data-msec="${sec}" class="${sec === currentSec ? '' : 'hidden'}">
+        <div class="mgrid">${shortF.map(f => fieldInput(f, values[f.id])).join('') || '<p class="muted">No fields in this section.</p>'}</div>
+        ${longF.map(f => `<div class="fld" style="margin-top:14px"><label>${esc(f.label)}</label><textarea class="inp" rows="4" data-mf="${f.id}" placeholder="Detailed instructions for the tailor…">${esc(values[f.id])}</textarea></div>`).join('')}
+      </div>`;
+    }).join('');
+    $$('.yn button', form).forEach(b => b.onclick = () => {
+      const wrap = b.closest('.mfi'), inp = $('input[type=hidden]', wrap);
+      const was = inp.value === b.dataset.v;
+      inp.value = was ? '' : b.dataset.v;
+      $$('.yn button', wrap).forEach(x => x.classList.toggle('on', x.dataset.v === inp.value));
+    });
+    // Enter jumps to the next measurement
+    $$('.mfi input:not([type=hidden])', form).forEach((inp, i, all) => inp.onkeydown = e => {
+      if (e.key === 'Enter') { e.preventDefault(); (all[i + 1] || inp).focus(); all[i + 1]?.select?.(); }
+    });
+  };
+  $$('#msec .fchip').forEach(b => b.onclick = () => {
+    currentSec = b.dataset.sec;
+    $$('#msec .fchip').forEach(x => x.classList.toggle('on', x === b));
+    $$('[data-msec]', form).forEach(p => p.classList.toggle('hidden', p.dataset.msec !== currentSec));
+  });
+  $$('#coll button').forEach(b => b.onclick = () => {
+    readMeas();
+    collectionId = +b.dataset.coll;
+    $$('#coll button').forEach(x => x.classList.toggle('on', x === b));
+    L.category_id = null;
+    drawCategories(); drawMeasurements();
+  });
+  drawCategories(); drawMeasurements();
+
+  // ---------------- colour swatches ----------------
+  const paintSwatches = () => PIECES.forEach(([k]) => {
+    const sw = $(`[data-sw="${k}"]`); if (!sw) return;
+    const txt = form[`c_${k}_code`].value || form[`c_${k}_name`].value;
+    sw.style.background = txt ? colorFor(/^#/.test(form[`c_${k}_code`].value) && form[`c_${k}_code`].value.length > 3 ? form[`c_${k}_code`].value : form[`c_${k}_name`].value || txt) : '#fff';
+  });
+  form.addEventListener('input', e => { if (/^c_/.test(e.target.name)) paintSwatches(); });
+  paintSwatches();
+
+  // ---------------- copy from previous order ----------------
+  $('[data-copy]').onclick = async () => {
+    if (!customer?.id) return;
+    const c = await get('/customers/' + customer.id);
+    const prev = c.leads.filter(x => +x.id !== +id);
+    const md = modal({
+      title: 'Copy from a previous order',
+      body: prev.length ? `<p class="hint" style="margin-bottom:10px">Measurements, colours and design will be copied in. You can edit everything before saving.</p>
+        <table><tbody>${prev.map(p => `<tr class="click" data-pick="${p.id}"><td class="ls">${esc(p.lead_no)}</td><td>${esc(p.category)}${p.custom_type ? ' · ' + esc(p.custom_type) : ''}</td><td>${statusChip(p.status)}</td><td class="muted">${fmt.short(p.created_at)}</td></tr>`).join('')}</tbody></table>`
+        : '<p class="muted">This customer has no previous orders.</p>',
+      onMount: (el, close) => $$('[data-pick]', el).forEach(tr => tr.onclick = () => close(+tr.dataset.pick)),
+    });
+    const pick = await md.result;
+    if (!pick) return;
+    const src = await get('/leads/' + pick);
+    Object.assign(values, src.measurements);
+    if (+src.collection_id !== collectionId) { collectionId = +src.collection_id; $$('#coll button').forEach(x => x.classList.toggle('on', +x.dataset.coll === collectionId)); }
+    if (!form.category_id.value) { L.category_id = src.category_id; drawCategories(); if (src.custom_type) form.custom_type.value = src.custom_type; }
+    drawMeasurements();
+    for (const [k] of PIECES) { const c = src.colors.find(x => x.piece === k) || {}; form[`c_${k}_name`].value = c.color_name || ''; form[`c_${k}_code`].value = c.color_code || ''; form[`c_${k}_desc`].value = c.description || ''; }
+    for (const [k] of DESIGN) form[`d_${k}`].value = src.design?.[k] || '';
+    paintSwatches();
+    toast(`Copied from ${src.lead_no}`);
+  };
+
+  // ---------------- save ----------------
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    readMeas();
+    const v = Object.fromEntries(new FormData(form));
+    const body = {
+      collection_id: collectionId, category_id: v.category_id, custom_type: $('#ctype-wrap').classList.contains('hidden') ? '' : v.custom_type,
+      package_items: v.package_items, enquiry_date: v.enquiry_date, order_date: v.order_date, delivery_date: v.delivery_date,
+      shipping_city: v.shipping_city, assigned_to: v.assigned_to, description: v.description, notes: v.notes,
+      measurements: values,
+      colors: [...PIECES.map(([k]) => ({ piece: k, color_name: v[`c_${k}_name`], color_code: v[`c_${k}_code`], description: v[`c_${k}_desc`] })),
+        { piece: 'other', description: v.c_other_desc }],
+      design: Object.fromEntries(DESIGN.map(([k]) => [k, v[`d_${k}`]])),
+    };
+    if ('total_amount' in v) body.total_amount = v.total_amount;
+    if (customer?.id) body.customer_id = customer.id;
+    else if (!id) {
+      if (!v.nc_name && !v.nc_phone) { toast('Please choose a customer or add a new one', 'err'); $('#csearch')?.focus(); return; }
+      body.customer = { name: v.nc_name, phone: v.nc_phone, city: v.nc_city, alt_phone: v.nc_alt_phone };
+    } else if (!customer) {
+      if (!v.nc_name && !v.nc_phone) { toast('Please choose a customer', 'err'); return; }
+      body.customer = { name: v.nc_name, phone: v.nc_phone, city: v.nc_city, alt_phone: v.nc_alt_phone };
+    }
+    // jump to the tab holding an invalid field
+    const btn = form.querySelector('button[type=submit]');
+    try {
+      const saved = await busy(btn, () => id ? put('/leads/' + id, body) : post('/leads', body));
+      toast(id ? 'Saved' : `Lead ${saved.lead_no} created ✦`);
+      ctx.changed();
+      ctx.go('#/leads/' + saved.id);
+    } catch (err) {
+      const f = err.data?.fields?.[0];
+      if (f) {
+        const inp = form.querySelector(`[name="${f}"], [name="nc_${f}"]`);
+        const pane = inp?.closest('[data-pane]');
+        if (pane) $(`#ftabs [data-tab="${pane.dataset.pane}"]`).click();
+        inp?.classList.add('err'); inp?.focus();
+      }
+    }
+  };
+}
+
+function fieldInput(f, val) {
+  const v = val ?? '';
+  const id = f.id;
+  if (f.input_type === 'yesno') {
+    return `<div class="mfi"><label>${esc(f.label)}</label><input type="hidden" data-mf="${id}" value="${esc(v)}">
+      <div class="yn"><button type="button" data-v="yes" class="${v === 'yes' ? 'on' : ''}">Yes</button><button type="button" data-v="no" class="no ${v === 'no' ? 'on' : ''}">No</button></div></div>`;
+  }
+  if (f.input_type === 'select') {
+    return `<div class="mfi"><label>${esc(f.label)}</label><select data-mf="${id}"><option value="">—</option>${(f.options || []).map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
+  }
+  if (f.input_type === 'text') {
+    return `<div class="mfi textf" style="grid-column:span 2"><label>${esc(f.label)}</label><input data-mf="${id}" value="${esc(v)}"></div>`;
+  }
+  return `<div class="mfi"><label>${esc(f.label)}${f.unit ? ` <span style="text-transform:none">(${esc(f.unit)})</span>` : ''}</label><input data-mf="${id}" value="${esc(v)}" inputmode="decimal" placeholder="—"></div>`;
+}
