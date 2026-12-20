@@ -53,7 +53,8 @@ export async function render(ctx) {
           <div class="fld"><label>Enquiry date</label><input class="inp" type="date" name="enquiry_date" value="${esc(L.enquiry_date || (id ? '' : fmt.today()))}"></div>
           <div class="fld"><label>Order confirmed on</label><input class="inp" type="date" name="order_date" value="${esc(L.order_date)}"></div>
           <div class="fld"><label>Delivery date</label><input class="inp" type="date" name="delivery_date" value="${esc(L.delivery_date)}"></div>
-          <div class="fld"><label>Shipping city</label><input class="inp" name="shipping_city" value="${esc(L.shipping_city ?? customer?.city ?? '')}"></div>
+          <div class="fld"><label>Order status</label><div class="inp status-box" id="stbox"></div></div>
+          <div class="fld"><label>Location / shipping city</label><input class="inp" name="shipping_city" value="${esc(L.shipping_city ?? customer?.city ?? '')}"></div>
           <div class="fld"><label>Assigned to</label><select class="inp" name="assigned_to"><option value="">—</option>${m.assignees.map(u => `<option value="${u.id}" ${+L.assigned_to === +u.id || (!id && +u.id === +store.user.id && store.user.role === 'manager') ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
           ${can('leads.view_amount') ? `<div class="fld"><label>Order amount (₹)</label><input class="inp" type="number" step="0.01" min="0" name="total_amount" value="${esc(L.total_amount ?? '')}"></div>` : ''}
           <div class="fld wide"><label>Order description</label><textarea class="inp" name="description" rows="3">${esc(L.description)}</textarea></div>
@@ -153,14 +154,41 @@ export async function render(ctx) {
   // ---------------- collection → categories + measurement fields ----------------
   const drawCategories = () => {
     const cats = m.categories.filter(c => +c.collection_id === collectionId && (+c.is_active || +c.id === +L.category_id));
-    $('#cat').innerHTML = `<option value="">Choose…</option>` + cats.map(c => `<option value="${c.id}" data-custom="${c.has_custom_type}" ${+c.id === +L.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+    const collName = (m.collections.find(c => +c.id === collectionId)?.name || '').replace(' Collection', '');
+    $('#cat').innerHTML = `<option value="">${cats.length ? 'Choose…' : `No ${esc(collName)} categories yet`}</option>`
+      + cats.map(c => `<option value="${c.id}" data-custom="${c.has_custom_type}" ${+c.id === +L.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')
+      + (can('catalog.manage') ? `<option value="__new">＋ Add a new ${esc(collName)} category…</option>` : '');
     toggleType();
+  };
+  const addCategory = () => {
+    const collName = (m.collections.find(c => +c.id === collectionId)?.name || '').replace(' Collection', '');
+    let saved = null;
+    const md = modal({
+      title: `New ${collName} category`,
+      body: `<form class="form" id="ncf"><div class="fld"><label>Name <span class="req">*</span></label><input class="inp" name="name" placeholder="e.g. Frock, Lehenga Choli"></div>
+        <label class="check"><input type="checkbox" name="has_custom_type"><span>Ask staff to type what the item is (like "Others")</span></label>
+        <p class="hint">Added to the ${esc(collName)} list. Rename or hide categories later in Settings → Product categories.</p></form>`,
+      foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Add category</button>`,
+      onMount: (el, close) => {
+        const f = $('#ncf', el);
+        f.onsubmit = (e) => { e.preventDefault(); $('[data-save]', el).click(); };
+        $('[data-save]', el).onclick = async (e) => {
+          try {
+            saved = await busy(e.currentTarget, () => post('/categories', { collection_id: collectionId, name: f.name.value.trim(), has_custom_type: f.has_custom_type.checked ? 1 : 0 }));
+            store.meta = await get('/meta');
+            m.categories = store.meta.categories;
+            close(); toast(`${saved.name} added to ${collName} ✦`);
+          } catch { /* shown */ }
+        };
+      },
+    });
+    md.result.then(() => { L.category_id = saved ? saved.id : L.category_id; drawCategories(); });
   };
   const toggleType = () => {
     const opt = $('#cat').selectedOptions[0];
     $('#ctype-wrap').classList.toggle('hidden', !(opt && opt.dataset.custom === '1'));
   };
-  $('#cat').onchange = toggleType;
+  $('#cat').onchange = () => { if ($('#cat').value === '__new') return addCategory(); L.category_id = $('#cat').value || null; toggleType(); };
 
   const values = { ...(L.measurements || {}) };
   const readMeas = () => $$('[data-mf]', form).forEach(i => (values[i.dataset.mf] = i.value));
@@ -198,6 +226,19 @@ export async function render(ctx) {
     drawCategories(); drawMeasurements();
   });
   drawCategories(); drawMeasurements();
+
+  // Order status: set automatically (Enquiry → Confirmed when a confirmation date is entered, then by the stages)
+  const drawStatus = () => {
+    const open = !L.status || L.status === 'enquiry' || L.status === 'confirmed';
+    const st = open ? (form.order_date.value ? 'confirmed' : 'enquiry') : L.status;
+    const hint = st === 'enquiry' ? 'Confirmed once a confirmation date is set'
+      : st === 'confirmed' ? 'moves on as stages are done'
+      : st === 'cancelled' || st === 'delivered' ? 'change it from the order page' : 'updated by the production stages';
+    $("#stbox").innerHTML = `${statusChip(st)} <span class="hint" title="${hint}">${hint}</span>`;
+  };
+  form.order_date.addEventListener('input', drawStatus);
+  form.order_date.addEventListener('change', drawStatus);
+  drawStatus();
 
   // ---------------- colour swatches ----------------
   const paintSwatches = () => PIECES.forEach(([k]) => {

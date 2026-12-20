@@ -69,6 +69,15 @@ final class FileStore
         if ($status >= 300 && $status !== 404) error_log("FileStore delete $status: " . mb_substr($res, 0, 300));
     }
 
+    /** For /api/health: where files go and whether the bucket answers (no secrets). */
+    public static function status(): array
+    {
+        if (!self::remote()) return ['files' => 'uploads folder', 'writable' => is_writable(APP_ROOT . '/uploads')];
+        [$st] = self::call('GET', self::base() . '/bucket/' . self::bucket());
+        return ['files' => 'supabase storage', 'bucket' => self::bucket(),
+                'bucket_ok' => $st === 200 ? true : ($st === 404 || $st === 400 ? 'not created yet (made on first upload)' : "error $st")];
+    }
+
     private static function createBucket(): void
     {
         [$status, $res] = self::call('POST', self::base() . '/bucket', json_encode([

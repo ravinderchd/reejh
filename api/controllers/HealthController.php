@@ -68,6 +68,7 @@ final class HealthController
                 default => 'Database error ' . $code,
             };
         }
+        try { $out['storage'] = FileStore::status(); } catch (Throwable $e) { $out['storage'] = ['error' => 'storage check failed']; }
         return $out;
     }
 }
