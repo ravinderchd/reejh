@@ -209,7 +209,7 @@ export async function render(ctx) {
 
   // ---------------------------------------------------------------- photos
   const drawPhotos = async (box) => {
-    box.innerHTML = `${L.can.update && !L.deleted_at ? `<label class="drop" id="drop">${icon('upload')}<div>Drop photos here or <b style="color:var(--ruby)">browse</b> — JPG, PNG, WEBP or PDF up to 8 MB</div>
+    box.innerHTML = `${L.can.update && !L.deleted_at ? `<label class="drop" id="drop">${icon('upload')}<div>Drop photos here or <b style="color:var(--ruby)">browse</b> — JPG, PNG, WEBP or PDF up to ${+store.meta.upload_max_mb || 8} MB. Large photos are resized automatically</div>
         <input type="file" accept="image/*,application/pdf" multiple hidden id="fileinp"></label>` : ''}
       <div class="gallery" style="margin-top:14px" id="gal">${L.attachments.map(a => `<div class="gimg" data-att="${a.id}" data-mime="${esc(a.mime)}">
         ${a.mime.startsWith('image/') ? '<div class="skel" style="width:100%;height:100%"></div>' : `<div style="display:flex;align-items:center;justify-content:center;height:100%;flex-direction:column;gap:6px">${icon('box')}<span class="hint">${esc(a.original_name)}</span></div>`}
@@ -234,11 +234,17 @@ export async function render(ctx) {
     });
     const inp = $('#fileinp', box), drop = $('#drop', box);
     const upload = async (files) => {
-      for (const file of files) {
-        const fd = new FormData(); fd.append('file', file);
-        try { await api('POST', `/leads/${L.id}/attachments`, fd); } catch (err) { toastErr(err); }
+      const maxMb = +store.meta.upload_max_mb || 8;
+      let ok = 0;
+      if (drop) drop.classList.add('busy');
+      for (const original of files) {
+        const file = await shrinkImage(original);
+        if (file.size > maxMb * 1024 * 1024) { toast(`${original.name} is too large (max ${maxMb} MB)`, 'err'); continue; }
+        const fd = new FormData(); fd.append('file', file, file.name);
+        try { await api('POST', `/leads/${L.id}/attachments`, fd); ok++; } catch (err) { toastErr(err); }
       }
-      refresh(await get('/leads/' + L.id), `${files.length} file(s) uploaded`);
+      if (drop) drop.classList.remove('busy');
+      if (ok) refresh(await get('/leads/' + L.id), `${ok} file(s) uploaded`);
     };
     if (inp) {
       inp.onchange = () => inp.files.length && upload([...inp.files]);
@@ -332,4 +338,22 @@ function mCard(f, v) {
   if (f.input_type === 'yesno') return `<div class="mf"><label>${esc(f.label)}</label><span class="${v === 'yes' ? 'y' : 'n'}">${v === 'yes' ? '✓ Yes' : '✕ No'}</span></div>`;
   if (f.input_type === 'text' || f.input_type === 'select') return `<div class="mf text"><label>${esc(f.label)}</label><b>${esc(v)}</b></div>`;
   return `<div class="mf"><label>${esc(f.label)}</label><b>${esc(v)} ${f.unit ? `<small>${esc(f.unit)}</small>` : ''}</b></div>`;
+}
+
+/** Phone photos are often 4–12 MB: resize to at most 2400px and re-encode as JPEG before upload. */
+async function shrinkImage(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1.2 * 1024 * 1024) return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);   // PNG transparency → white
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close?.();
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch { return file; }
 }

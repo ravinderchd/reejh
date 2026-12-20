@@ -25,6 +25,7 @@ final class MetaController
             'assignees'   => Db::all("SELECT u.id, u.name, r.code AS role FROM users u JOIN roles r ON r.id = u.role_id
                                        WHERE u.is_active = 1 AND u.deleted_at IS NULL ORDER BY CASE r.code WHEN 'manager' THEN 1 WHEN 'owner' THEN 2 ELSE 3 END, u.name"),
             'settings'    => $public,
+            'upload_max_mb' => (int) Env::get('UPLOAD_MAX_MB', '8'),
             'today'       => date('Y-m-d'),
         ];
     }

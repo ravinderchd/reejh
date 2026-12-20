@@ -507,3 +507,5 @@ tr.rv{animation-name:slideIn;animation-duration:.5s}
   .item-head{flex-direction:column}
   .item-head .kv{grid-template-columns:1fr 1fr;width:100%}
 }
+
+.drop.busy{opacity:.55;pointer-events:none;cursor:progress}

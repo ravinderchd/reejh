@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Reference photos / design files on a lead. Stored outside the public web folder and served only to signed-in users. */
+/** Reference photos / design files on a lead. Kept private (uploads/ or a private Supabase bucket) and served only to signed-in users. */
 final class AttachmentController
 {
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif', 'application/pdf' => 'pdf'];
@@ -18,10 +18,8 @@ final class AttachmentController
         $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']) ?: '';
         if (!isset(self::TYPES[$mime])) Http::fail(422, 'Only JPG, PNG, WEBP, GIF or PDF files are allowed');
 
-        $dir = APP_ROOT . "/uploads/leads/$leadId";
-        if (!is_dir($dir) && !mkdir($dir, 0775, true)) Http::fail(500, 'Upload folder is not writable');
         $name = bin2hex(random_bytes(12)) . '.' . self::TYPES[$mime];
-        if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) Http::fail(500, 'Could not save the file');
+        FileStore::put("leads/$leadId/$name", $f['tmp_name'], $mime);
 
         $original = mb_substr(basename((string) $f['name']), 0, 255);
         $id = Db::insert('lead_attachments', [
@@ -37,15 +35,7 @@ final class AttachmentController
     {
         Auth::need('leads.view');
         $a = Db::one('SELECT a.* FROM lead_attachments a JOIN leads l ON l.id = a.lead_id WHERE a.id = ?', [$id]) ?? Http::fail(404, 'File not found');
-        $path = realpath(APP_ROOT . '/uploads/' . $a['file_path']);
-        $root = realpath(APP_ROOT . '/uploads');
-        if (!$path || !$root || !str_starts_with($path, $root) || !is_file($path)) Http::fail(404, 'File not found');
-        header('Content-Type: ' . $a['mime']);
-        header('Content-Length: ' . filesize($path));
-        header('Cache-Control: private, max-age=86400');
-        header('Content-Disposition: inline; filename="' . str_replace('"', '', $a['original_name'] ?? 'file') . '"');
-        readfile($path);
-        exit;
+        FileStore::send($a['file_path'], (string) $a['mime'], (string) ($a['original_name'] ?? 'file'));
     }
 
     public static function delete(int $id): array
@@ -53,7 +43,7 @@ final class AttachmentController
         Auth::need('leads.update');
         $a = Db::one('SELECT * FROM lead_attachments WHERE id = ?', [$id]) ?? Http::fail(404, 'File not found');
         Db::q('DELETE FROM lead_attachments WHERE id = ?', [$id]);
-        @unlink(APP_ROOT . '/uploads/' . $a['file_path']);
+        FileStore::delete($a['file_path']);
         Audit::log('lead', (int) $a['lead_id'], 'update', "Removed photo/file: {$a['original_name']}");
         return ['deleted' => true];
     }

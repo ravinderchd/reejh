@@ -1,0 +1,106 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Where uploaded files live.
+ *  - Supabase Storage (private bucket) when SUPABASE_URL and SUPABASE_SERVICE_KEY are set: needed on Vercel,
+ *    whose disk is wiped between requests.
+ *  - Otherwise the local uploads/ folder (normal PHP hosting).
+ * Paths look like "leads/12/ab34….jpg".
+ */
+final class FileStore
+{
+    public static function remote(): bool
+    {
+        return (string) Env::get('SUPABASE_URL', '') !== '' && (string) Env::get('SUPABASE_SERVICE_KEY', '') !== '';
+    }
+
+    private static function bucket(): string { return (string) Env::get('SUPABASE_BUCKET', 'attachments'); }
+
+    private static function base(): string { return rtrim((string) Env::get('SUPABASE_URL'), '/') . '/storage/v1'; }
+
+    public static function put(string $path, string $tmpFile, string $mime): void
+    {
+        if (!self::remote()) {
+            $full = APP_ROOT . '/uploads/' . $path;
+            if (!is_dir(dirname($full)) && !mkdir(dirname($full), 0775, true)) Http::fail(500, 'Upload folder is not writable');
+            if (!move_uploaded_file($tmpFile, $full) && !rename($tmpFile, $full)) Http::fail(500, 'Could not save the file');
+            return;
+        }
+        $body = (string) file_get_contents($tmpFile);
+        $url = self::base() . '/object/' . self::bucket() . '/' . self::enc($path);
+        [$status, $res] = self::call('POST', $url, $body, $mime);
+        if ($status === 404 || ($status === 400 && str_contains($res, 'Bucket not found'))) {
+            self::createBucket();
+            [$status, $res] = self::call('POST', $url, $body, $mime);
+        }
+        if ($status < 200 || $status >= 300) {
+            error_log("FileStore put $status: " . mb_substr($res, 0, 300));
+            Http::fail(502, 'Could not save the file to storage. Please try again.');
+        }
+    }
+
+    /** Local: stream the file and exit. Remote: redirect to a short-lived signed link. */
+    public static function send(string $path, string $mime, string $name): never
+    {
+        if (self::remote()) {
+            [$status, $res] = self::call('POST', self::base() . '/object/sign/' . self::bucket() . '/' . self::enc($path), json_encode(['expiresIn' => 3600]), 'application/json');
+            $signed = $status === 200 ? (json_decode($res, true)['signedURL'] ?? null) : null;
+            if (!$signed) Http::fail(404, 'File not found');
+            header('Cache-Control: private, no-store');
+            header('Location: ' . self::base() . (str_starts_with($signed, '/') ? '' : '/') . $signed, true, 302);
+            exit;
+        }
+        $full = realpath(APP_ROOT . '/uploads/' . $path);
+        $root = realpath(APP_ROOT . '/uploads');
+        if (!$full || !$root || !str_starts_with($full, $root) || !is_file($full)) Http::fail(404, 'File not found');
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . filesize($full));
+        header('Cache-Control: private, max-age=86400');
+        header('Content-Disposition: inline; filename="' . str_replace(['"', "\r", "\n"], '', $name) . '"');
+        readfile($full);
+        exit;
+    }
+
+    public static function delete(string $path): void
+    {
+        if (!self::remote()) { @unlink(APP_ROOT . '/uploads/' . $path); return; }
+        [$status, $res] = self::call('DELETE', self::base() . '/object/' . self::bucket() . '/' . self::enc($path));
+        if ($status >= 300 && $status !== 404) error_log("FileStore delete $status: " . mb_substr($res, 0, 300));
+    }
+
+    private static function createBucket(): void
+    {
+        [$status, $res] = self::call('POST', self::base() . '/bucket', json_encode([
+            'id' => self::bucket(), 'name' => self::bucket(), 'public' => false,
+            'file_size_limit' => (int) Env::get('UPLOAD_MAX_MB', '8') * 1024 * 1024,
+            'allowed_mime_types' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'],
+        ]), 'application/json');
+        if (($status < 200 || $status >= 300) && !str_contains($res, 'already exists')) error_log("FileStore bucket $status: " . mb_substr($res, 0, 300));
+    }
+
+    private static function enc(string $path): string { return implode('/', array_map('rawurlencode', explode('/', $path))); }
+
+    /** @return array{0:int,1:string} */
+    private static function call(string $method, string $url, ?string $body = null, ?string $type = null): array
+    {
+        $key = (string) Env::get('SUPABASE_SERVICE_KEY');
+        $headers = ["Authorization: Bearer $key", "apikey: $key"];
+        if ($type) $headers[] = "Content-Type: $type";
+        if ($method === 'POST' && str_contains($url, '/object/') && !str_contains($url, '/object/sign/')) $headers[] = 'x-upsert: false';
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers, CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 5]);
+            if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+            $res = curl_exec($ch);
+            $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            return [$status, is_string($res) ? $res : (string) curl_error($ch)];
+        }
+        $ctx = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $headers), 'content' => $body ?? '',
+            'ignore_errors' => true, 'timeout' => 20]]);
+        $res = @file_get_contents($url, false, $ctx);
+        $status = preg_match('#^HTTP/\S+\s+(\d+)#', $http_response_header[0] ?? '', $m) ? (int) $m[1] : 0;
+        return [$status, (string) $res];
+    }
+}
