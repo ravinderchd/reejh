@@ -45,7 +45,7 @@ const env = {
     return { ok: r.ok, status: r.status, bytes: (await r.arrayBuffer()).byteLength };
   },
   image: async (picture) => new Blob([png(picture)], { type: 'image/png' }),
-  log: (type, text) => console.log(type === 'step' ? '\n▸ ' + text : type === 'ok' ? '  ✓ ' + text : type === 'fail' ? '  ✗ ' + text : '\n' + text),
+  log: (type, text) => console.log(type === 'step' ? '\n▸ ' + text : type === 'ok' ? '  ✓ ' + text : type === 'fail' ? '  ✗ ' + text : text.startsWith('  ') ? text : '\n' + text),
 };
 
 console.log(`Reejh Closet sample data — ${mode} → ${BASE}`);

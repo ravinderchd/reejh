@@ -301,6 +301,7 @@ export async function runSample(mode, env) {
       await api('PUT', `/leads/${L8.id}/status`, { status: 'cancelled' });
     }
     okLine(`${leads.length} leads for ${leads.length} customers`);
+    for (const l of leads) log('info', `  ${l.lead_no} · ${l.customer_name} · ${l.category}${l.custom_type ? ' (' + l.custom_type + ')' : ''}`);
 
     // 9 · repeat order for Aanya using "Reuse"
     if (L1) {
