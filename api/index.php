@@ -51,10 +51,16 @@ try {
 } catch (HttpError $e) {
     Http::json(['ok' => false, 'error' => $e->getMessage()] + $e->extra, $e->status);
 } catch (PDOException $e) {
-    $dup = $e->getCode() === '23000' && str_contains($e->getMessage(), 'Duplicate');
+    $state = (string) $e->getCode();
+    // MySQL: 23000 + "Duplicate"; PostgreSQL: 23505
+    $dup = ($state === '23000' && str_contains($e->getMessage(), 'Duplicate')) || $state === '23505';
     if ($dup) Http::json(['ok' => false, 'error' => 'This record already exists', 'code' => 'DUPLICATE'], 409);
-    if ($e->getCode() === '45000') Http::json(['ok' => false, 'error' => $e->errorInfo[2] ?? 'Not allowed'], 409);
-    if ($e->getCode() === '23000') Http::json(['ok' => false, 'error' => 'This record is linked to other records and cannot be changed this way', 'code' => 'CONSTRAINT'], 409);
+    if ($state === '45000') {   // raised by our triggers; PostgreSQL prefixes "ERROR:" and adds a CONTEXT block
+        $msg = (string) ($e->errorInfo[2] ?? 'Not allowed');
+        if (preg_match('/ERROR:\s*(.+)/', $msg, $m)) $msg = trim(strtok($m[1], "\n"));
+        Http::json(['ok' => false, 'error' => $msg], 409);
+    }
+    if ($state === '23000' || in_array($state, ['23503', '23502', '23514'], true)) Http::json(['ok' => false, 'error' => 'This record is linked to other records and cannot be changed this way', 'code' => 'CONSTRAINT'], 409);
     logError($e);
     Http::json(['ok' => false, 'error' => Env::debug() ? $e->getMessage() : 'Database error'], 500);
 } catch (Throwable $e) {

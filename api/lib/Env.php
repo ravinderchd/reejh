@@ -21,9 +21,10 @@ final class Env
 
     public static function get(string $key, ?string $default = null): ?string
     {
-        if (array_key_exists($key, self::$vars)) return self::$vars[$key];
+        // real environment variables (hosting panel) win over the .env file
         $env = getenv($key);
-        return $env !== false ? $env : $default;
+        if ($env !== false) return $env;
+        return self::$vars[$key] ?? $default;
     }
 
     public static function debug(): bool { return self::get('APP_DEBUG') === '1'; }

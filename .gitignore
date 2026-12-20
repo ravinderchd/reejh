@@ -19,3 +19,5 @@ Thumbs.db
 # live database credentials (never commit)
 .livedb
 .livedb*
+.supabase
+.supabase*

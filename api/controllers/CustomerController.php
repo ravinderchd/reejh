@@ -29,7 +29,7 @@ final class CustomerController
         $total = (int) Db::val("SELECT COUNT(*) FROM customers c WHERE $where", $p);
         $rows = Db::all("SELECT c.id, c.name, c.phone, c.city, c.created_at,
                                 COUNT(l.id) AS orders, MAX(l.created_at) AS last_order,
-                                SUM(l.status NOT IN ('shipped','delivered','cancelled')) AS open_orders
+                                SUM(CASE WHEN l.status NOT IN ('shipped','delivered','cancelled') THEN 1 ELSE 0 END) AS open_orders
                            FROM customers c
                       LEFT JOIN leads l ON l.customer_id = c.id AND l.deleted_at IS NULL
                           WHERE $where GROUP BY c.id ORDER BY COALESCE(MAX(l.created_at), c.created_at) DESC

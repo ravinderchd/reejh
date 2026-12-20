@@ -9,12 +9,13 @@ final class DashboardController
         $days = max(1, (int) Db::setting('delivery_alert_days', '3'));
         $open = "l.deleted_at IS NULL AND l.status NOT IN ('shipped','delivered','cancelled')";
 
+        $n = static fn(string $cond) => "COALESCE(SUM(CASE WHEN $cond THEN 1 ELSE 0 END),0)";
         $counts = Db::one("SELECT
-                COALESCE(SUM(l.delivery_date = CURDATE()),0) AS due_today,
-                COALESCE(SUM(l.delivery_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 6 DAY),0) AS due_week,
-                COALESCE(SUM(l.delivery_date < CURDATE()),0) AS overdue,
-                COALESCE(SUM(l.delivery_date BETWEEN CURDATE() AND CURDATE() + INTERVAL ? DAY),0) AS due_soon,
-                COALESCE(SUM(l.status = 'enquiry'),0) AS enquiries,
+                {$n('l.delivery_date = CURDATE()')} AS due_today,
+                {$n('l.delivery_date BETWEEN CURDATE() AND ' . Db::addDays('CURDATE()', '6'))} AS due_week,
+                {$n('l.delivery_date < CURDATE()')} AS overdue,
+                {$n('l.delivery_date BETWEEN CURDATE() AND ' . Db::addDays('CURDATE()', '?'))} AS due_soon,
+                {$n("l.status = 'enquiry'")} AS enquiries,
                 COUNT(*) AS open_leads
               FROM leads l WHERE $open", [$days]);
         $counts = array_map('intval', $counts);
@@ -25,7 +26,7 @@ final class DashboardController
                               WHERE s.is_active = 1 GROUP BY s.id ORDER BY s.sort");
 
         $upcoming = Db::all("SELECT id, lead_no, customer_name, category, collection, delivery_date, stage_name, status,
-                                    DATEDIFF(delivery_date, CURDATE()) AS days_to_delivery
+                                    " . Db::daysBetween('delivery_date', 'CURDATE()') . " AS days_to_delivery
                                FROM v_leads
                               WHERE status NOT IN ('shipped','delivered','cancelled') AND delivery_date IS NOT NULL
                               ORDER BY delivery_date, id LIMIT 8");

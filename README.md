@@ -15,6 +15,21 @@ PHP 8.2 REST API + MySQL 8 + a vanilla-JS installable web app (works on desktop,
 3. Double-click `start-dev.bat` (or run `php -S localhost:8080 -t app router.php`).
 4. Open http://localhost:8080 and sign in as **owner / Reejh@2026**. You will be asked to choose a new password.
 
+## Using PostgreSQL / Supabase instead of MySQL
+
+The same code runs on both. Set `DB_DRIVER=pgsql` and load the PostgreSQL files instead:
+
+```
+psql "<connection string>" -f database/schema.pg.sql -f database/seed.pg.sql
+```
+
+For Supabase use the **Session pooler** details (host `aws-0-<region>.pooler.supabase.com`, port `5432`,
+user `postgres.<project-ref>`, database `postgres`) and `DB_SSLMODE=require`. The direct connection is IPv6-only
+and is not reachable from Vercel. `seed.pg.sql` is generated from `seed.sql`: edit `seed.sql`, then run
+`php database/make-pg-seed.php`. To move back to MySQL, set `DB_DRIVER=mysql` and load `schema.sql` / `seed.sql`.
+
+`/api/health` shows whether the database is reachable, without revealing any secret.
+
 ## Folders
 
 | Path | What it is |

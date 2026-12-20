@@ -12,7 +12,7 @@ final class AuthController
         // Simple brute-force guard: 10 failures per username or IP in 15 minutes
         $fails = (int) Db::val(
             "SELECT COUNT(*) FROM audit_log WHERE entity = 'auth' AND action = 'login' AND summary LIKE 'Failed%'
-               AND created_at > NOW() - INTERVAL 15 MINUTE AND (ip = ? OR JSON_UNQUOTE(JSON_EXTRACT(new_values, '$.username')) = ?)",
+               AND created_at > " . Db::minutesAgo(15) . " AND (ip = ? OR " . Db::jsonText('new_values', 'username') . " = ?)",
             [Http::ip(), $username]);
         if ($fails >= 10) Http::fail(429, 'Too many attempts. Please wait 15 minutes and try again.');
 

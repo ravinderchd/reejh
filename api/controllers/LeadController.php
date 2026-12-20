@@ -37,9 +37,9 @@ final class LeadController
 
         switch (Http::query('delivery', '')) {
             case 'today':   $w[] = 'v.delivery_date = CURDATE()'; break;
-            case 'week':    $w[] = 'v.delivery_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 6 DAY'; break;
+            case 'week':    $w[] = 'v.delivery_date BETWEEN CURDATE() AND ' . Db::addDays('CURDATE()', '6'); break;
             case 'overdue': $w[] = "v.delivery_date < CURDATE() AND v.status IN " . self::OPEN; break;
-            case 'soon':    $w[] = 'v.delivery_date BETWEEN CURDATE() AND CURDATE() + INTERVAL ? DAY'; $p[] = $days; break;
+            case 'soon':    $w[] = 'v.delivery_date BETWEEN CURDATE() AND ' . Db::addDays('CURDATE()', '?'); $p[] = $days; break;
         }
         if ($from = Http::date(Http::query('from'), 'from')) { $w[] = 'v.delivery_date >= ?'; $p[] = $from; }
         if ($to = Http::date(Http::query('to'), 'to'))       { $w[] = 'v.delivery_date <= ?'; $p[] = $to; }
@@ -63,7 +63,7 @@ final class LeadController
         $rows = Db::all("SELECT v.*, CASE
                     WHEN v.status IN ('delivered','shipped','cancelled') OR v.delivery_date IS NULL THEN 'none'
                     WHEN v.delivery_date < CURDATE() THEN 'overdue'
-                    WHEN v.delivery_date <= CURDATE() + INTERVAL $days DAY THEN 'due_soon'
+                    WHEN v.delivery_date <= " . Db::addDays('CURDATE()', (string) $days) . " THEN 'due_soon'
                     ELSE 'ok' END AS delivery_flag
                 $from ORDER BY $sort LIMIT $per OFFSET $offset", $p);
 
@@ -78,7 +78,7 @@ final class LeadController
                              co.code AS collection, co.name AS collection_name, pc.name AS category, pc.has_custom_type,
                              s.name AS stage_name, u.name AS assigned_name, cb.name AS created_by_name,
                              src.lead_no AS copied_from_lead_no,
-                             DATEDIFF(l.delivery_date, CURDATE()) AS days_to_delivery
+                             ' . Db::daysBetween('l.delivery_date', 'CURDATE()') . ' AS days_to_delivery
                         FROM leads l
                         JOIN customers c ON c.id = l.customer_id
                         JOIN collections co ON co.id = l.collection_id
@@ -104,7 +104,7 @@ final class LeadController
         $l['attachments'] = Db::all('SELECT id, original_name, mime, size_bytes, caption, created_at FROM lead_attachments WHERE lead_id = ? ORDER BY id DESC', [$id]);
         $l['history'] = Db::all('SELECT a.action, a.summary, a.created_at, u.name AS user_name
                                    FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
-                                  WHERE a.entity = "lead" AND a.entity_id = ? ORDER BY a.id DESC LIMIT 60', [$id]);
+                                  WHERE a.entity = ? AND a.entity_id = ? ORDER BY a.id DESC LIMIT 60', ['lead', $id]);
         $l['can'] = [
             'update' => Auth::can('leads.update'), 'delete' => Auth::can('leads.delete'), 'reuse' => Auth::can('leads.reuse'),
             'stock'  => Auth::can('stock.use'), 'print' => Auth::can('leads.print'),
@@ -339,7 +339,7 @@ final class LeadController
         Db::tx(static function () use ($id, $lmId, $action) {
             $l = self::lockLead($id);
             $lm = Db::one('SELECT lm.*, m.name FROM lead_materials lm LEFT JOIN materials m ON m.id = lm.material_id
-                            WHERE lm.id = ? AND lm.lead_id = ? FOR UPDATE', [$lmId, $id]) ?? Http::fail(404, 'Item not found on this order');
+                            WHERE lm.id = ? AND lm.lead_id = ? FOR UPDATE OF lm', [$lmId, $id]) ?? Http::fail(404, 'Item not found on this order');
             $label = $lm['name'] ?? $lm['description'];
             $note = ['lead_id' => $id, 'lead_material_id' => $lmId, 'note' => $l['lead_no']];
 
@@ -445,8 +445,8 @@ final class LeadController
                 if ($val === '') {
                     if (isset($before[$fid])) Db::q('DELETE FROM lead_measurements WHERE lead_id = ? AND field_id = ?', [$id, $fid]);
                 } elseif (($before[$fid] ?? null) !== $val) {
-                    Db::q('INSERT INTO lead_measurements (lead_id, field_id, value, updated_by) VALUES (?,?,?,?)
-                           ON DUPLICATE KEY UPDATE value = VALUES(value), updated_by = VALUES(updated_by)', [$id, $fid, mb_substr($val, 0, 5000), Auth::id()]);
+                    Db::upsert('lead_measurements', ['lead_id' => $id, 'field_id' => $fid, 'value' => mb_substr($val, 0, 5000), 'updated_by' => Auth::id()],
+                        ['lead_id', 'field_id'], ['value', 'updated_by']);
                 } else continue;
                 $changed['measurements'] = 'measurements';
             }
@@ -467,10 +467,7 @@ final class LeadController
             $d = Http::clean(Http::pick($b['design'], self::DESIGN));
             if ($d) {
                 $before = Db::one('SELECT ' . implode(',', self::DESIGN) . ' FROM lead_design WHERE lead_id = ?', [$id]) ?? [];
-                $cols = array_keys($d);
-                Db::q('INSERT INTO lead_design (lead_id, ' . implode(',', $cols) . ', updated_by) VALUES (?' . str_repeat(',?', count($cols)) . ',?)
-                       ON DUPLICATE KEY UPDATE ' . implode(',', array_map(static fn($c) => "$c = VALUES($c)", $cols)) . ', updated_by = VALUES(updated_by)',
-                    [$id, ...array_values($d), Auth::id()]);
+                Db::upsert('lead_design', ['lead_id' => $id] + $d + ['updated_by' => Auth::id()], ['lead_id'], [...array_keys($d), 'updated_by']);
                 [, $n] = Audit::diff(array_fill_keys(self::DESIGN, null) + $before, $d);
                 if ($n) $changed['design'] = 'design';
             }

@@ -80,7 +80,7 @@ final class StockController
              LEFT JOIN material_categories c ON c.id = m.category_id
              LEFT JOIN stock_transactions t ON t.material_id = m.id AND t.voided_at IS NULL AND t.txn_date <= ?
                  WHERE m.deleted_at IS NULL $kindSql
-              GROUP BY m.id ORDER BY m.kind, c.name, m.name", $p);
+              GROUP BY m.id, c.id ORDER BY m.kind, c.name, m.name", $p);
         foreach ($rows as &$r) $r['closing'] = round((float) $r['opening'] + (float) $r['qty_in'] - (float) $r['qty_out'], 2);
         unset($r);
         $entries = Db::all("SELECT t.id, t.txn_type, t.qty, t.note, t.created_at, t.voided_at, t.lead_id, m.name, m.color, m.unit, m.kind, u.name AS user_name, l.lead_no

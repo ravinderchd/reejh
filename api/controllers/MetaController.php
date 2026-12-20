@@ -6,8 +6,8 @@ final class MetaController
 {
     public static function all(): array
     {
-        $fields = Db::all('SELECT id, section, code, label, input_type, options, unit, collection_id, sort, is_system, is_active
-                             FROM measurement_fields ORDER BY section, sort, id');
+        $fields = Db::all("SELECT id, section, code, label, input_type, options, unit, collection_id, sort, is_system, is_active
+                             FROM measurement_fields ORDER BY CASE section WHEN 'shirt' THEN 1 WHEN 'bottom' THEN 2 WHEN 'dupatta' THEN 3 ELSE 4 END, sort, id");
         foreach ($fields as &$f) $f['options'] = $f['options'] ? json_decode($f['options'], true) : null;
         unset($f);
 
@@ -23,7 +23,7 @@ final class MetaController
             'fields'      => $fields,
             'material_categories' => Db::all('SELECT id, kind, name, sort, is_active FROM material_categories WHERE deleted_at IS NULL ORDER BY kind, sort, name'),
             'assignees'   => Db::all("SELECT u.id, u.name, r.code AS role FROM users u JOIN roles r ON r.id = u.role_id
-                                       WHERE u.is_active = 1 AND u.deleted_at IS NULL ORDER BY FIELD(r.code,'manager','owner','staff'), u.name"),
+                                       WHERE u.is_active = 1 AND u.deleted_at IS NULL ORDER BY CASE r.code WHEN 'manager' THEN 1 WHEN 'owner' THEN 2 ELSE 3 END, u.name"),
             'settings'    => $public,
             'today'       => date('Y-m-d'),
         ];
