@@ -34,11 +34,14 @@ and is not reachable from Vercel. `seed.pg.sql` is generated from `seed.sql`: ed
 
 New columns come as files in `database/migrations/` (one `.mysql.sql` and one `.pg.sql` each). Run the one for your database once, before deploying the code that needs it:
 
-- `2026-12-20-photo-type` — order photos get a type: final design, final fabric or reference. In Supabase, paste the `.pg.sql` file into the SQL editor and run it (safe to run twice).
+- `2026-12-20-photo-type` — order photos get a type: final design, final fabric or reference.
+- `2026-12-21-photo-lace` — adds the "final lace" photo type (PostgreSQL only; MySQL needs nothing).
+
+In Supabase, paste the `.pg.sql` file into the SQL editor and run it (each is safe to run twice).
 
 ## Sample data (for trying things out)
 
-`tools/sample-data.mjs` loads a realistic set of stock items, customers and orders (with design and fabric photos) through the API, and then checks the results, so it doubles as an end-to-end test. It asks for the owner's username and password.
+In the app: **Settings → Sample data** (owner only) has Load and Remove buttons. From a terminal, `tools/sample-data.mjs` does the same. It loads a realistic set of stock items, customers and orders (with design and fabric photos) through the API, and then checks the results, so it doubles as an end-to-end test. It asks for the owner's username and password.
 
 ```
 node tools/sample-data.mjs load   https://reejh.vercel.app

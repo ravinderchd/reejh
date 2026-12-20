@@ -17,7 +17,7 @@ const NAV = [
   { label: 'Reports', href: '#/reports', match: /^\/reports/, icon: 'reports', perm: ['reports.stock', 'reports.view'] },
   { g: 'Owner' },
   { label: 'Users & Access', href: '#/settings/users', match: /^\/settings\/(users|roles)/, icon: 'users', perm: ['users.manage'] },
-  { label: 'Settings', href: '#/settings', match: /^\/settings(\/(categories|fields|materials|business))?$/, icon: 'settings', perm: ['catalog.manage', 'settings.manage', 'materials.manage'] },
+  { label: 'Settings', href: '#/settings', match: /^\/settings(\/(categories|fields|materials|business|sample))?$/, icon: 'settings', perm: ['catalog.manage', 'settings.manage', 'materials.manage'] },
   { label: 'Audit Log', href: '#/audit', match: /^\/audit/, icon: 'audit', perm: ['audit.view'] },
   { label: 'Deleted Items', href: '#/trash', match: /^\/trash/, icon: 'trash', perm: ['records.restore'] },
 ];

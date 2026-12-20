@@ -1,11 +1,12 @@
-import { get, post, put } from '../api.js';
+import { get, post, put, api } from '../api.js';
 import { store, can } from '../store.js';
-import { esc, fmt, icon, modal, busy, toast, stagger, skeleton, empty, $, $$ } from '../ui.js';
+import { esc, fmt, icon, modal, busy, toast, stagger, skeleton, empty, confirmBox, $, $$ } from '../ui.js';
 
 const TABS = [
   ['users', 'Users', 'users.manage'], ['roles', 'Roles & permissions', 'users.manage'],
   ['categories', 'Product categories', 'catalog.manage'], ['fields', 'Measurement fields', 'catalog.manage'],
   ['materials', 'Stock categories', 'materials.manage'], ['business', 'Business & rules', 'settings.manage'],
+  ['sample', 'Sample data', 'settings.manage'],
 ];
 const SECTIONS = { shirt: 'Shirt / Top', bottom: 'Bottom', dupatta: 'Dupatta', other: 'Other' };
 const TYPES = { number: 'Number (inches)', yesno: 'Yes / No', select: 'Dropdown', text: 'Short text', longtext: 'Long text' };
@@ -25,7 +26,7 @@ export async function render(ctx) {
     <div class="tabs" style="margin-bottom:18px">${group.map(t => `<a href="#/settings/${t[0]}" class="tab ${t === tab ? 'on' : ''}">${t[1]}</a>`).join('')}</div>
     <div id="tabbody">${skeleton(5)}</div></section>`;
   const body = $('#tabbody', ctx.view);
-  const fn = { users, roles, categories, fields, materials, business }[tab[0]];
+  const fn = { users, roles, categories, fields, materials, business, sample }[tab[0]];
   try { await fn(ctx, body); } catch (e) { if (ctx.alive()) body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
   stagger(body, 'tbody tr, .perm-mod');
 }
@@ -224,4 +225,56 @@ async function business(ctx, body) {
     const data = Object.fromEntries(new FormData($('#sf', body)));
     try { await busy(e.currentTarget, () => put('/settings', data)); await refreshMeta(); window.__rcAlertDays = +store.meta.settings.delivery_alert_days || 3; toast('Settings saved ✦'); } catch { /* shown */ }
   };
+}
+
+// ---------------------------------------------------------------- sample data (owner only)
+async function sample(ctx, body) {
+  if (store.user.role !== 'owner') { body.innerHTML = empty('Owner only', ' Only the owner can load or remove sample data.'); return; }
+  const { runSample } = await import('../sample.js');
+  body.innerHTML = `<div class="g2e" style="align-items:start">
+      <div>
+        <h3 class="serif" style="margin:0 0 6px;color:var(--crimson);font-size:24px">Try the system with sample data</h3>
+        <p class="muted" style="margin:0 0 12px">Loads 13 fabric &amp; lace items, 8 customers and 9 orders at every stage (delivered, stitching, due soon, overdue, enquiry, kids, cancelled, repeat order) with design and fabric photos, then checks that stock, stages, photos and reports all work.</p>
+        <p class="hint" style="margin:0 0 14px">Everything is marked: stock variant <b>Sample</b>, phone numbers <b>90000 001xx</b>, note <b>SAMPLE DATA</b>. <b>Remove</b> deletes the sample photos and moves the sample records to Deleted Items. Your own records are never touched.</p>
+        <div class="row" style="gap:10px"><button class="btn" data-run="load">Load sample data</button><button class="btn ghost" data-run="remove">Remove sample data</button></div>
+      </div>
+      <div class="run-log" id="runlog"><p class="hint">Progress and checks will appear here.</p></div></div>`;
+  const out = $('#runlog', body);
+  const env = {
+    async call(method, path, b, form) {
+      try { return { ok: true, data: await api(method, path, form ?? (b ?? undefined)) }; } catch (e) { return { ok: false, error: e.message }; }
+    },
+    async raw(path, signedIn) {
+      try {
+        const r = signedIn ? await api('GET', path, undefined, { raw: true }) : await fetch('/api' + path, { redirect: 'manual', cache: 'no-store' });
+        return { ok: r.ok, status: r.status, bytes: r.ok ? (await r.arrayBuffer()).byteLength : 0 };
+      } catch (e) { return { ok: false, status: e.status || 0, bytes: 0 }; }
+    },
+    async image({ w, h, paint }) {
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const g = c.getContext('2d'), img = g.createImageData(w, h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [r, gg, b] = paint(x, y), o = (y * w + x) * 4; img.data[o] = r; img.data[o + 1] = gg; img.data[o + 2] = b; img.data[o + 3] = 255; }
+      g.putImageData(img, 0, 0);
+      return new Promise(res => c.toBlob(res, 'image/png'));
+    },
+    log(type, text) {
+      const p = document.createElement('div');
+      p.className = 'rl ' + type;
+      p.textContent = (type === 'ok' || type === 'done' ? '✓ ' : type === 'fail' ? '✗ ' : '') + text;
+      out.appendChild(p); out.scrollTop = out.scrollHeight;
+    },
+  };
+  $$('[data-run]', body).forEach(b => b.onclick = async () => {
+    const mode = b.dataset.run;
+    if (mode === 'remove' && !(await confirmBox('Remove all sample data? Sample photos are deleted; sample leads, customers and stock items go to Deleted Items.', { ok: 'Remove', danger: true }))) return;
+    out.innerHTML = '';
+    $$('[data-run]', body).forEach(x => x.disabled = true);
+    try {
+      const r = await busy(b, () => runSample(mode, env));
+      env.log(r.failures ? 'fail' : 'done', r.failures ? `${r.failures} problem(s) — see the red lines above` : `All done · ${r.calls} steps`);
+      ctx.changed(); await refreshMeta();
+      toast(r.failures ? 'Finished with problems' : mode === 'load' ? 'Sample data loaded ✦' : 'Sample data removed');
+    } catch (e) { env.log('fail', e.message); }
+    $$('[data-run]', body).forEach(x => x.disabled = false);
+  });
 }

@@ -2,10 +2,11 @@ import { api } from './api.js';
 import { store } from './store.js';
 import { toast, toastErr } from './ui.js';
 
-/** Photo types on a lead. "design" and "fabric" are what the customer finalised. */
+/** Photo types on a lead. design / fabric / lace are what the customer finalised. */
 export const PHOTO_KINDS = {
   design: { label: 'Final design', hint: 'Design / style the customer approved', chip: 'gold' },
-  fabric: { label: 'Final fabric', hint: 'Fabric, colour or lace the customer approved', chip: 'rose' },
+  fabric: { label: 'Final fabric', hint: 'Fabric or colour the customer approved', chip: 'rose' },
+  lace: { label: 'Final lace', hint: 'Lace, border, latkan or piping the customer approved', chip: 'green' },
   reference: { label: 'Reference', hint: 'Inspiration, screenshots, progress photos', chip: '' },
 };
 

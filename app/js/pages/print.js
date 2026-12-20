@@ -14,7 +14,7 @@ export async function render(ctx) {
   ctx.title('Print ' + L.lead_no, 'Leads / ' + L.lead_no + ' / Print');
   let workshop = meta.setting('print_hide_phone') === '1';
   let showPhotos = true;
-  const finals = (L.attachments || []).filter(a => (a.kind === 'design' || a.kind === 'fabric') && a.mime?.startsWith('image/'));
+  const finals = (L.attachments || []).filter(a => ['design', 'fabric', 'lace'].includes(a.kind) && a.mime?.startsWith('image/'));
   const urls = new Map();
   const loading = Promise.all(finals.map(a => blobUrl('/attachments/' + a.id).then(u => urls.set(+a.id, u)).catch(() => {})));
 
@@ -34,7 +34,7 @@ export async function render(ctx) {
     <div class="print-bar no-print">
       <a class="btn plain" href="#/leads/${L.id}">‹ Back to ${esc(L.lead_no)}</a>
       <label class="check"><input type="checkbox" ${workshop ? 'checked' : ''} data-ws> Workshop copy (hide phone &amp; amount)</label>
-      ${finals.length ? `<label class="check"><input type="checkbox" ${showPhotos ? 'checked' : ''} data-ph> Final design &amp; fabric photos</label>` : ''}
+      ${finals.length ? `<label class="check"><input type="checkbox" ${showPhotos ? 'checked' : ''} data-ph> Final design, fabric &amp; lace photos</label>` : ''}
       <button class="btn" data-print>Print / Save as PDF</button>
     </div>
     <article class="sheet page-in">
@@ -74,7 +74,7 @@ export async function render(ctx) {
       ${cols.flatMap(c => c.longF).length ? `<h4>Specifications</h4>${cols.flatMap(c => c.longF.map(f => `<div class="mlist" style="margin-bottom:6px"><b>${esc(f.label)}:</b> ${esc(val(f))}</div>`)).join('')}` : ''}
       ${design.length ? `<h4>Design &amp; customisation</h4>${design.map(([k, l]) => `<div class="mlist" style="margin-bottom:4px"><b>${l}:</b> ${esc(L.design[k])}</div>`).join('')}` : ''}
       ${showPhotos && finals.length ? `<h4>Finalised by the customer</h4><div class="pphotos">${finals.slice(0, 6).map(a => `<figure>
-        ${urls.has(+a.id) ? `<img src="${urls.get(+a.id)}" alt="">` : '<div class="ph-wait"></div>'}<figcaption><b>${a.kind === 'design' ? 'Design' : 'Fabric'}</b>${a.caption ? ' · ' + esc(a.caption) : ''}</figcaption></figure>`).join('')}</div>` : ''}
+        ${urls.has(+a.id) ? `<img src="${urls.get(+a.id)}" alt="">` : '<div class="ph-wait"></div>'}<figcaption><b>${{ design: 'Design', fabric: 'Fabric', lace: 'Lace' }[a.kind]}</b>${a.caption ? ' · ' + esc(a.caption) : ''}</figcaption></figure>`).join('')}</div>` : ''}
       ${L.description ? `<h4>Order description</h4><div class="mlist">${esc(L.description)}</div>` : ''}
 
       <div class="foot"><span>Printed ${fmt.dt(new Date())} · by ${esc(store.user.name)}</span><span>${esc(meta.setting('business_name', 'Reejh Closet'))}</span></div>

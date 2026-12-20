@@ -57,6 +57,7 @@ final class FileStore
         header('Content-Type: ' . $mime);
         header('Content-Length: ' . filesize($full));
         header('Cache-Control: private, max-age=86400');
+        header('Vary: Authorization');   // never reuse a signed-in copy for a request without sign-in
         header('Content-Disposition: inline; filename="' . str_replace(['"', "\r", "\n"], '', $name) . '"');
         readfile($full);
         exit;

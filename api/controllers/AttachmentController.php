@@ -4,8 +4,8 @@ declare(strict_types=1);
 /** Reference photos / design files on a lead. Kept private (uploads/ or a private Supabase bucket) and served only to signed-in users. */
 final class AttachmentController
 {
-    /** design = finalised design, fabric = finalised fabric (both approved by the customer), reference = anything else */
-    public const KINDS = ['design' => 'Final design', 'fabric' => 'Final fabric', 'reference' => 'Reference'];
+    /** design / fabric / lace = what the customer finalised; reference = anything else */
+    public const KINDS = ['design' => 'Final design', 'fabric' => 'Final fabric', 'lace' => 'Final lace', 'reference' => 'Reference'];
     private const COLS = 'id, original_name, mime, size_bytes, caption, kind, created_at';
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif', 'application/pdf' => 'pdf'];
 
@@ -55,7 +55,7 @@ final class AttachmentController
     private static function kind(mixed $k): string
     {
         $k = strtolower(trim((string) $k)) ?: 'reference';
-        if (!isset(self::KINDS[$k])) Http::fail(422, 'Photo type must be final design, fabric or reference', ['fields' => ['kind']]);
+        if (!isset(self::KINDS[$k])) Http::fail(422, 'Photo type must be final design, fabric, lace or reference', ['fields' => ['kind']]);
         return $k;
     }
 
