@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 // [method, path, handler, public?]
 return [
+    ['GET',  '/health',                [HealthController::class, 'check'], true],
+
     // auth
     ['POST', '/auth/login',            [AuthController::class, 'login'], true],
     ['POST', '/auth/refresh',          [AuthController::class, 'refresh'], true],
