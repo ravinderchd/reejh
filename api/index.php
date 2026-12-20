@@ -16,6 +16,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 
 $path   = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $path   = '/' . trim((string) preg_replace('#^.*?/api(?=/|$)#', '', $path, 1), '/');
+// On Vercel every /api/* request is rewritten to /api/index.php?__path=...
+if (isset($_GET['__path']) && ($path === '/index.php' || $path === '/')) $path = '/' . trim((string) $_GET['__path'], '/');
+unset($_GET['__path']);
 $method = $_SERVER['REQUEST_METHOD'];
 $routes = require __DIR__ . '/routes.php';
 
@@ -63,5 +66,6 @@ function logError(Throwable $e): void
 {
     $line = sprintf("[%s] %s %s: %s in %s:%d\n", date('c'), $_SERVER['REQUEST_METHOD'] ?? '', $_SERVER['REQUEST_URI'] ?? '',
         $e->getMessage(), $e->getFile(), $e->getLine());
-    @file_put_contents(APP_ROOT . '/storage/logs/api.log', $line, FILE_APPEND);
+    // Read-only hosts (Vercel) can't write the log file: send it to the platform log instead
+    if (!@file_put_contents(APP_ROOT . '/storage/logs/api.log', $line, FILE_APPEND)) error_log(trim($line));
 }
