@@ -49,6 +49,9 @@ return [
     ['PUT',    '/materials/{id}',           [MaterialController::class, 'update']],
     ['DELETE', '/materials/{id}',           [MaterialController::class, 'delete']],
     ['POST',   '/materials/{id}/restore',   [MaterialController::class, 'restore']],
+    ['POST',   '/materials/{id}/image',     [MaterialController::class, 'uploadImage']],
+    ['GET',    '/materials/{id}/image',     [MaterialController::class, 'image']],
+    ['DELETE', '/materials/{id}/image',     [MaterialController::class, 'deleteImage']],
     ['POST',   '/material-categories',      [MaterialController::class, 'createCategory']],
     ['PUT',    '/material-categories/{id}', [MaterialController::class, 'updateCategory']],
 

@@ -297,7 +297,7 @@ CREATE TABLE lead_attachments (
   mime          VARCHAR(80)  NULL,
   size_bytes    INT UNSIGNED NULL,
   caption       VARCHAR(255) NULL,
-  kind          VARCHAR(20)  NOT NULL DEFAULT 'reference',   -- design / fabric / lace (what the customer finalised) / reference
+  kind          VARCHAR(20)  NOT NULL DEFAULT 'reference',   -- design / fabric / lace (what the customer finalised) / finished (completed outfit) / reference
   uploaded_by   INT UNSIGNED NULL,
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_la_lead (lead_id),
@@ -348,6 +348,8 @@ CREATE TABLE materials (
   min_qty     DECIMAL(10,2) NOT NULL DEFAULT 0,      -- low-stock alert level
   rate        DECIMAL(10,2) NULL,                    -- optional purchase rate per unit
   notes       TEXT          NULL,
+  image_path  VARCHAR(255)  NULL,                    -- optional photo of the fabric / lace
+  image_mime  VARCHAR(80)   NULL,
   is_active   TINYINT(1)    NOT NULL DEFAULT 1,
   created_by  INT UNSIGNED  NULL,
   updated_by  INT UNSIGNED  NULL,

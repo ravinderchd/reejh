@@ -538,17 +538,34 @@ tr.rv{animation-name:slideIn;animation-duration:.5s}
 .run-log .rl.step{font-family:var(--serif);color:var(--crimson);font-size:17px;margin-top:8px}
 .run-log .rl.ok{color:#2f7a4b}.run-log .rl.fail{color:var(--red);font-weight:600}.run-log .rl.info{color:var(--muted)}
 .run-log .rl.done{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);color:var(--crimson);font-weight:600}
-/* outfit visualiser */
-.vz{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
-.vz-stage{background:var(--blush);border-radius:14px;padding:10px;position:sticky;top:0}
-.vz-stage canvas{width:100%;height:auto;display:block;border-radius:10px;max-height:68vh;object-fit:contain}
-.vz-slot{padding:8px 0;border-bottom:1px solid var(--line)}
-.vz-lbl{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
-.vz-opts{display:flex;flex-wrap:wrap;gap:6px}
-.vz-o{width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:#fff center/cover no-repeat;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:16px;position:relative;overflow:hidden;transition:border-color .2s,transform .2s}
-.vz-o:hover{transform:translateY(-1px);border-color:var(--dusty)}
-.vz-o.on{border-color:var(--ruby);box-shadow:0 0 0 2px rgba(179,32,79,.18)}
-.vz-o.col input{position:absolute;inset:-8px;width:60px;height:60px;border:0;padding:0;cursor:pointer;background:none}
-.vz-o.add{border-style:dashed;color:var(--rose)}.vz-o.busy{opacity:.5;pointer-events:none}
-.modal.wide:has(.vz){width:min(1080px,96vw)}
-@media (max-width:760px){.vz{grid-template-columns:minmax(0,1fr)}.vz-stage{position:static}.vz-stage canvas{max-height:52vh}}
+.finished-box{background:linear-gradient(135deg,#fff,#fbf0e1)}
+.finished-box .gallery{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+label.btn{cursor:pointer;display:inline-flex;align-items:center;gap:6px}label.btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8}
+.mat-pic{width:72px;height:72px;border-radius:12px;border:1px solid var(--line);flex-shrink:0}
+.item-sw.zoom{cursor:zoom-in}
+.sw .img.has-pic{background-color:#fff}
+
+/* colour suggestions */
+.cs-wrap{position:relative}
+.cs-list{position:absolute;left:0;right:0;min-width:200px;top:calc(100% + 4px);background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 30px rgba(94,11,36,.18);padding:5px;z-index:70;max-height:280px;overflow:auto;animation:rise .2s var(--ease)}
+.cs-o{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;cursor:pointer;font-size:13.5px}
+.cs-o i{width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.12);flex-shrink:0}
+.cs-o small{margin-left:auto;color:var(--muted);font-size:10.5px}
+.cs-o:hover,.cs-o.on{background:var(--blush)}
+.settings-form{max-width:980px}.settings-form .fgrid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+
+/* voice input */
+.vc{position:fixed;z-index:300;display:flex;align-items:center;gap:3px;transform:translateX(-100%);pointer-events:auto}
+.vc.hidden{display:none}
+.vc button{border:0;cursor:pointer;display:grid;place-items:center;border-radius:50%;transition:transform .15s,background .2s}
+.vc-mic{width:30px;height:30px;background:var(--blush);color:var(--crimson)}
+.vc-mic:hover{transform:scale(1.08)}
+.vc-mic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.vc-lang{width:24px;height:24px;font-size:10px;font-weight:600;background:transparent;color:var(--muted)}
+.vc-lang:hover{background:var(--blush)}
+.vc.live .vc-mic{background:#c2185b;color:#fff;animation:vcPulse 1.2s infinite}
+@keyframes vcPulse{0%{box-shadow:0 0 0 0 rgba(194,24,91,.45)}70%{box-shadow:0 0 0 10px rgba(194,24,91,0)}100%{box-shadow:0 0 0 0 rgba(194,24,91,0)}}
+.vc-say{position:absolute;top:calc(100% + 8px);right:0;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#3b0d1f;color:#fff;font-size:12px;padding:5px 10px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.vc-say.hidden{display:none}
+input.vc-on,textarea.vc-on{padding-right:66px!important}
+@media print{.vc{display:none!important}}

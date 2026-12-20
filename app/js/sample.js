@@ -110,7 +110,7 @@ export async function runSample(mode, env) {
     }
     okLine(`${photos} photo(s) deleted, ${leads} lead(s) and ${people} customer(s) moved to Deleted Items`);
     const mats = ((await api('GET', '/materials'))?.rows || []).filter(isSampleItem);
-    for (const m of mats) await api('DELETE', '/materials/' + m.id);
+    for (const m of mats) { if (m.image_v) await api('DELETE', `/materials/${m.id}/image`); await api('DELETE', '/materials/' + m.id); }
     okLine(`${mats.length} sample stock item(s) moved to Deleted Items`);
   }
 
@@ -157,6 +157,20 @@ export async function runSample(mode, env) {
     await add('latkan', 'lace', 'Latkan', 'Pink & Gold', 'Latkan / Tassel', 'piece', 40, 10, 25);
     await add('piping', 'lace', 'Piping', 'Maroon', 'Finishing Patti / Piping', 'metre', 80, 15, 12);
     okLine(`${Object.keys(items).length} stock items with opening stock`);
+    // photos of the stock items (optional in real use)
+    const PIC = { georgette: ['#C2185B', 'weave'], rawsilk: ['#6B1028', 'weave'], crepe: ['#0F6B4F', 'weave'], velvet: ['#5E0B24', 'weave'], cotton: ['#F4EBDD', 'stripe'],
+      lining: ['#E6D3B3', 'weave'], pashmina: ['#D4A017', 'butti'] };
+    const LPIC = { gota: ['#C9A24B', '#FFF1B8', 'flower'], zari: ['#B8B8C0', '#FFFFFF', 'flower'], pearl: ['#F6EFE2', '#FFFFFF', 'pearl'], cutwork: ['#B8E2D0', '#FFFFFF', 'flower'],
+      latkan: ['#D4587E', '#C9A24B', 'pearl'], piping: ['#6B1028', '#C9A24B', 'flower'] };
+    let pics = 0;
+    for (const [key, m] of Object.entries(items)) {
+      const picture = PIC[key] ? swatch(PIC[key][0], '#C9A24B', PIC[key][1]) : LPIC[key] ? lace(...LPIC[key]) : null;
+      if (!picture) continue;
+      const fd = new FormData();
+      fd.append('file', await image(picture, key + '.png'), key + '.png');
+      if (await api('POST', `/materials/${m.id}/image`, null, { form: fd })) pics++;
+    }
+    okLine(`${pics} stock photos added`);
     const txn = (key, txn_type, qty, extra = {}) => items[key] && api('POST', '/stock/transactions', { material_id: items[key].id, txn_type, qty, ...extra });
     await txn('georgette', 'PURCHASE', 20, { supplier: 'Ludhiana Textile Mills', txn_date: day(-6) });
     await txn('rawsilk', 'PURCHASE', 15, { supplier: 'Surat Silk House', txn_date: day(-3) });
@@ -207,6 +221,7 @@ export async function runSample(mode, env) {
       await upload(L1.id, 'design', 'Approved on WhatsApp', sketch('#6B1028', '#8E1838', 'lehenga'), 'aanya-design.png');
       await upload(L1.id, 'fabric', 'Raw silk maroon + gold gota', swatch('#6B1028', '#C9A24B', 'border'), 'aanya-fabric.png');
       await upload(L1.id, 'lace', 'Gota patti gold border', lace('#C9A24B', '#FFF1B8'), 'aanya-lace.png');
+      await upload(L1.id, 'finished', 'Ready for delivery', sketch('#6B1028', '#6B1028', 'lehenga'), 'aanya-finished.png');
       await upload(L1.id, 'reference', 'Inspiration screenshot', swatch('#E7B4C3', '#C9A24B', 'butti'), 'aanya-ref.png');
     }
 
@@ -335,6 +350,7 @@ export async function runSample(mode, env) {
     check('overdue order shows overdue', a5 && a5.days_to_delivery !== null && +a5.days_to_delivery < 0, a5 && `${a5.lead_no}: ${a5.days_to_delivery} days`);
     check('cancelled order released its reservation', a8?.status === 'cancelled' && a8.materials.every(x => x.status !== 'reserved'));
     const geo = items.georgette && await api('GET', '/materials/' + items.georgette.id);
+    if (geo) { const r = await raw(`/materials/${geo.id}/image?v=${geo.image_v}`, true); check('stock item photo opens', !!geo.image_v && r.ok && r.bytes > 1000, `${r.bytes} bytes`); }
     if (geo) check('stock maths: Georgette = 40 opening + 20 bought − 9 used, 3 reserved', +geo.available_stock === 51 && +geo.reserved_stock === 3 && +geo.free_stock === 48, `available ${geo.available_stock}, reserved ${geo.reserved_stock}, free ${geo.free_stock}`);
     const silk = items.rawsilk && await api('GET', '/materials/' + items.rawsilk.id);
     if (silk) check('stock maths: Raw Silk = 25 + 15 − 6 used', +silk.available_stock === 34, `available ${silk.available_stock}`);

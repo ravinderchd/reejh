@@ -209,17 +209,17 @@ async function business(ctx, body) {
   const v = Object.fromEntries(rows.map(r => [r.key, r.value]));
   const stages = store.meta.stages;
   const inp = (k, label, extra = '') => `<div class="fld"><label>${label}</label><input class="inp" name="${k}" value="${esc(v[k])}" ${extra}></div>`;
-  body.innerHTML = `<form class="form" id="sf" style="max-width:760px">
+  body.innerHTML = `<form class="form settings-form" id="sf">
     <div class="eyebrow">Business</div>
     <div class="fgrid">${inp('business_name', 'Business name')}${inp('business_phone', 'Phone (on printouts)', 'inputmode="tel"')}
       <div class="fld wide"><label>Address (on printouts)</label><textarea class="inp" name="business_address" rows="2">${esc(v.business_address)}</textarea></div></div>
     <div class="eyebrow" style="margin-top:10px">Orders</div>
-    <div class="fgrid">${inp('delivery_alert_days', 'Warn when delivery is within (days)', 'type="number" min="0" max="60"')}
-      <div class="fld"><label>Hide customer phone on workshop copy</label><select class="inp" name="print_hide_phone"><option value="1" ${v.print_hide_phone === '1' ? 'selected' : ''}>Yes</option><option value="0" ${v.print_hide_phone === '1' ? '' : 'selected'}>No</option></select></div></div>
+    <div class="fgrid">${inp('delivery_alert_days', 'Delivery alert (days before)', 'type="number" min="0" max="60"')}
+      <div class="fld"><label>Hide phone on workshop copy</label><select class="inp" name="print_hide_phone"><option value="1" ${v.print_hide_phone === '1' ? 'selected' : ''}>Yes</option><option value="0" ${v.print_hide_phone === '1' ? '' : 'selected'}>No</option></select></div></div>
     <div class="eyebrow" style="margin-top:10px">Stock</div>
-    <div class="fgrid">${inp('default_min_qty_metre', 'Default low-stock level (metres)', 'type="number" step="0.5" min="0"')}${inp('default_min_qty_piece', 'Default low-stock level (pieces)', 'type="number" min="0"')}
-      <div class="fld"><label>Reserved fabric counts as used at stage</label><select class="inp" name="reserve_converts_at">${stages.map(s => `<option value="${s.code}" ${v.reserve_converts_at === s.code ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
-      <div class="fld"><label>Allow stock to go below zero</label><select class="inp" name="allow_negative_stock"><option value="0" ${v.allow_negative_stock === '1' ? '' : 'selected'}>No (recommended)</option><option value="1" ${v.allow_negative_stock === '1' ? 'selected' : ''}>Yes, for people who can adjust stock</option></select></div></div>
+    <div class="fgrid">${inp('default_min_qty_metre', 'Low-stock alert (metres)', 'type="number" step="0.5" min="0"')}${inp('default_min_qty_piece', 'Low-stock alert (pieces)', 'type="number" min="0"')}
+      <div class="fld"><label>Reserved stock used at stage</label><select class="inp" name="reserve_converts_at">${stages.map(s => `<option value="${s.code}" ${v.reserve_converts_at === s.code ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Allow stock below zero</label><select class="inp" name="allow_negative_stock"><option value="0" ${v.allow_negative_stock === '1' ? '' : 'selected'}>No (recommended)</option><option value="1" ${v.allow_negative_stock === '1' ? 'selected' : ''}>Yes, for people who can adjust stock</option></select></div></div>
     <div class="row" style="margin-top:8px"><span class="spacer"></span><button class="btn" type="button" data-save>Save settings</button></div></form>`;
   $('[data-save]', body).onclick = async (e) => {
     const data = Object.fromEntries(new FormData($('#sf', body)));

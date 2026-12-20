@@ -90,6 +90,8 @@ const NAMED = {
 export function colorFor(text) {
   const t = String(text || '').toLowerCase().trim();
   if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(t)) return t;
+  const exact = Object.keys(COLOURS).find(k => k.toLowerCase() === t);
+  if (exact) return COLOURS[exact];
   const keys = Object.keys(NAMED).sort((a, b) => b.length - a.length);
   for (const k of keys) if (t.includes(k)) return NAMED[k];
   let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 360;
@@ -244,4 +246,70 @@ export function pager(page, per, total, onGo) {
   return `<div class="pager">${(page - 1) * per + 1}–${Math.min(page * per, total)} of ${total}
     <button class="btn ghost sm" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>‹ Prev</button>
     <button class="btn ghost sm" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>Next ›</button></div>`;
+}
+
+// ---------------------------------------------------------------- colour names (suggested while typing)
+export const COLOURS = {
+  'Rani Pink': '#C2185B', 'Baby Pink': '#F4C2C2', 'Blush Pink': '#F3C6CF', 'Onion Pink': '#E7A6A1', 'Dusty Rose': '#C98B95', 'Hot Pink': '#E8368F',
+  'Fuchsia': '#C71585', 'Magenta': '#B5146E', 'Peach': '#F6B99A', 'Coral': '#F07A6A', 'Salmon': '#F29A84', 'Red': '#C62828', 'Cherry Red': '#A3121E',
+  'Maroon': '#7A1431', 'Burgundy': '#6B1028', 'Wine': '#5E0B24', 'Plum': '#6E2A4E', 'Mauve': '#B07A8F', 'Lilac': '#C8A2C8', 'Lavender': '#B9A2D8',
+  'Purple': '#6A2C8E', 'Violet': '#7B3FA0', 'Navy Blue': '#1A2A55', 'Royal Blue': '#2648A8', 'Blue': '#1E5AA8', 'Powder Blue': '#AFCBE3',
+  'Sky Blue': '#8CC8EE', 'Ice Blue': '#D6EAF5', 'Peacock Blue': '#0F6C80', 'Firozi': '#29A8AB', 'Turquoise': '#2BB3B1', 'Teal': '#11706E',
+  'Sea Green': '#2E8B76', 'Mint': '#A8DCC5', 'Pista Green': '#B9D98A', 'Mehendi Green': '#7C8B2E', 'Parrot Green': '#4CB848', 'Emerald': '#0F6B4F',
+  'Bottle Green': '#1B5E20', 'Olive': '#6B7A2E', 'Green': '#2E7D32', 'Lemon Yellow': '#F4E36A', 'Haldi Yellow': '#E8B10E', 'Yellow': '#F2C230',
+  'Mustard': '#D4A017', 'Orange': '#E8742A', 'Tangerine': '#F08A24', 'Rust': '#A6481E', 'Brown': '#7A4A2A', 'Coffee': '#5A3A28', 'Beige': '#D9C3A5',
+  'Nude': '#E3BFA4', 'Champagne': '#EAD7B7', 'Cream': '#F2E6CF', 'Ivory': '#F3EBDD', 'Off White': '#F1EDE4', 'White': '#F7F7F5',
+  'Silver': '#B9BCC2', 'Grey': '#8F8F8F', 'Charcoal Grey': '#3F4145', 'Black': '#222222', 'Gold': '#C9A24B', 'Rose Gold': '#D8A48F', 'Copper': '#B5652E',
+};
+const usedColours = new Map();   // colours already used in this boutique (lower-case name → name)
+/** Remember colours already in use (e.g. from stock items) so they are suggested too. */
+export function rememberColours(names) {
+  for (const n of names) { const t = String(n || '').trim(); if (t && !usedColours.has(t.toLowerCase())) usedColours.set(t.toLowerCase(), t); }
+}
+const colourHex = (name) => COLOURS[Object.keys(COLOURS).find(k => k.toLowerCase() === String(name).toLowerCase())] || colorFor(name);
+
+/** Show colour suggestions under an input as the user types; picking one fills the input. */
+export function colourSuggest(input, { onPick } = {}) {
+  if (!input || input.dataset.cs) return;
+  input.dataset.cs = '1'; input.setAttribute('autocomplete', 'off');
+  const wrap = document.createElement('div'); wrap.className = 'cs-wrap';
+  input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
+  const box = document.createElement('div'); box.className = 'cs-list hidden'; wrap.appendChild(box);
+  let items = [], sel = -1;
+  const all = () => {
+    const out = Object.entries(COLOURS).map(([name, hex]) => ({ name, hex }));
+    for (const [k, name] of usedColours) if (!out.some(c => c.name.toLowerCase() === k)) out.push({ name, hex: colourHex(name), used: true });
+    return out;
+  };
+  const hide = () => box.classList.add('hidden');
+  const show = () => {
+    const q = input.value.trim().toLowerCase();
+    if (!q) return hide();
+    const score = (n) => { const l = n.toLowerCase(); return l === q ? -1 : l.startsWith(q) ? 0 : l.split(/\s+/).some(w => w.startsWith(q)) ? 1 : l.includes(q) ? 2 : 9; };
+    items = all().map(c => ({ ...c, s: score(c.name) })).filter(c => c.s < 9)
+      .sort((a, b) => a.s - b.s || (b.used ? 1 : 0) - (a.used ? 1 : 0) || a.name.localeCompare(b.name)).slice(0, 8);
+    if (!items.length || (items.length === 1 && items[0].s === -1)) return hide();
+    sel = -1;
+    box.innerHTML = items.map((c, i) => `<div class="cs-o" data-i="${i}"><i style="background:${c.hex}"></i>${esc(c.name)}${c.used ? '<small>in use</small>' : ''}</div>`).join('');
+    box.classList.remove('hidden');
+  };
+  let picking = false;
+  const pick = (i) => {
+    const c = items[i]; if (!c) return;
+    picking = true; input.value = c.name;
+    input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true }));
+    picking = false; hide(); onPick?.(c);
+  };
+  const mark = () => box.querySelectorAll('.cs-o').forEach((o, i) => o.classList.toggle('on', i === sel));
+  input.addEventListener('input', () => { if (!picking) show(); });
+  input.addEventListener('focus', show);
+  input.addEventListener('blur', () => setTimeout(hide, 150));
+  input.addEventListener('keydown', (e) => {
+    if (box.classList.contains('hidden')) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); mark(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); mark(); }
+    else if (e.key === 'Enter' && sel >= 0) { e.preventDefault(); pick(sel); }
+    else if (e.key === 'Escape') hide();
+  });
+  box.addEventListener('mousedown', (e) => { const o = e.target.closest('.cs-o'); if (o) { e.preventDefault(); pick(+o.dataset.i); } });
 }

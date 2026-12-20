@@ -261,7 +261,7 @@ CREATE TABLE lead_attachments (
   mime          VARCHAR(80)  NULL,
   size_bytes    INTEGER      NULL,
   caption       VARCHAR(255) NULL,
-  kind          VARCHAR(20)  NOT NULL DEFAULT 'reference' CHECK (kind IN ('design','fabric','lace','reference')),
+  kind          VARCHAR(20)  NOT NULL DEFAULT 'reference' CHECK (kind IN ('design','fabric','lace','finished','reference')),
   uploaded_by   INTEGER      NULL,
   created_at    TIMESTAMP(0) NOT NULL DEFAULT LOCALTIMESTAMP(0)
 );
@@ -306,6 +306,8 @@ CREATE TABLE materials (
   min_qty     NUMERIC(10,2) NOT NULL DEFAULT 0,
   rate        NUMERIC(10,2) NULL,
   notes       TEXT          NULL,
+  image_path  VARCHAR(255)  NULL,
+  image_mime  VARCHAR(80)   NULL,
   is_active   SMALLINT      NOT NULL DEFAULT 1,
   created_by  INTEGER       NULL,
   updated_by  INTEGER       NULL,

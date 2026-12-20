@@ -2,6 +2,7 @@ import { session, get, post } from './api.js';
 import { store, can, canAny } from './store.js';
 import { esc, icon, mono, toast, fmt, debounce, statusChip, $, $$ } from './ui.js';
 import { renderLogin, renderPassword } from './pages/login.js';
+import { initVoice } from './voice.js';
 
 const root = document.getElementById('root');
 
@@ -41,6 +42,8 @@ const ROUTES = [
 ];
 
 // ====================================================================== boot
+initVoice();
+
 async function boot() {
   if (!session.token) return showLogin();
   try {

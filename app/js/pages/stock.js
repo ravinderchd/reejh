@@ -1,6 +1,12 @@
-import { get, post, put, del, qs } from '../api.js';
+import { get, post, put, del, qs, api, blobUrl } from '../api.js';
+import { shrinkImage, maxUploadMb } from '../upload.js';
+
+// photos of stock items: loaded with the sign-in token, cached for the session
+const picCache = new Map();
+const picUrl = (m) => { const k = m.id + ':' + m.image_v; if (!picCache.has(k)) picCache.set(k, blobUrl(`/materials/${m.id}/image?v=${m.image_v}`).catch(() => null)); return picCache.get(k); };
+const showPic = async (el, m) => { if (!el || !m.image_v) return; const u = await picUrl(m); if (u) { el.style.backgroundImage = `url("${u}")`; el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center'; el.classList.add('has-pic'); } };
 import { store, can } from '../store.js';
-import { esc, fmt, icon, modal, busy, toast, toastErr, confirmBox, swatchBg, sparkles, animate, stagger, skeleton, empty, downloadCsv, debounce, $, $$ } from '../ui.js';
+import { esc, fmt, icon, modal, busy, toast, toastErr, confirmBox, swatchBg, colourSuggest, rememberColours, sparkles, animate, stagger, skeleton, empty, downloadCsv, debounce, $, $$ } from '../ui.js';
 
 const TXN = {
   OPENING: ['Opening stock', '+', 'stock.adjust'], PURCHASE: ['Purchase / received', '+', 'stock.add'], RETURN: ['Returned to stock', '+', 'stock.add'],
@@ -71,7 +77,7 @@ export async function render(ctx) {
         const avail = +m.available_stock, free = +m.free_stock, min = +m.min_qty;
         const isLow = min > 0 && avail <= min;
         const pct = Math.max(2, Math.min(100, (free / Math.max(avail, min * 3, 1)) * 100));
-        return `<div class="sw" data-item="${m.id}"><div class="img" style="${swatchBg(m.color, m.name)}">
+        return `<div class="sw" data-item="${m.id}"><div class="img" style="${swatchBg(m.color, m.name)}" data-pic="${m.id}">
             ${avail <= 0 ? '<span class="chip red">Out</span>' : isLow ? '<span class="chip amber">Low</span>' : ''}</div>
           <div class="t"><b>${esc(m.name)}${m.color ? ' · ' + esc(m.color) : ''}</b>
             <span>${fmt.qty(free, m.unit)} free${+m.reserved_stock ? ` · ${fmt.qty(m.reserved_stock, m.unit)} reserved` : ''}</span>
@@ -97,6 +103,7 @@ export async function render(ctx) {
 
   sparkles($('.band', ctx.view), 5);
   stagger(ctx.view, '.sw, tbody tr');
+  for (const m of d.rows) if (m.image_v) showPic($(`[data-pic="${m.id}"]`, ctx.view), m);
   animate(ctx.view);
 
   $$('[data-cat]').forEach(b => b.onclick = () => ctx.go(`#/stock/${kind}` + qs({ category: b.dataset.cat })));
@@ -125,7 +132,7 @@ async function itemModal(ctx, id) {
   modal({
     title: m.name + (m.color ? ' · ' + m.color : ''), wide: true,
     body: `<div class="row item-head" style="gap:16px;margin-bottom:16px;align-items:flex-start">
-        <div class="item-sw" style="width:84px;height:84px;border-radius:14px;${swatchBg(m.color, m.name)};flex-shrink:0"></div>
+        <div class="item-sw ${m.image_v ? 'zoom' : ''}" style="width:110px;height:110px;border-radius:14px;${swatchBg(m.color, m.name)};flex-shrink:0" data-mpic></div>
         <div class="kv" style="flex:1">
           <div><span>Available</span><b class="serif" style="font-size:26px">${fmt.qty(m.available_stock, m.unit)}</b></div>
           <div><span>Reserved</span><b class="serif" style="font-size:26px">${fmt.qty(m.reserved_stock, m.unit)}</b></div>
@@ -155,6 +162,11 @@ async function itemModal(ctx, id) {
         <td>${can('stock.adjust') && !t.voided_at && !['RESERVE', 'UNRESERVE'].includes(t.txn_type) ? `<button class="btn plain sm" data-void="${t.id}">Void</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No entries yet</td></tr>'}
       </tbody></table></div>`,
     onMount: (el, close) => {
+      if (m.image_v) {
+        const box = $('[data-mpic]', el);
+        showPic(box, m);
+        box.onclick = async () => { const u = await picUrl(m); if (!u) return; const lb = document.createElement('div'); lb.className = 'lightbox'; lb.innerHTML = `<img src="${u}" alt="">`; lb.onclick = () => lb.remove(); document.body.appendChild(lb); };
+      }
       $$('[data-e]', el).forEach(b => b.onclick = () => { close(); entryForm(ctx, m.kind, m, null, b.dataset.e); });
       $('[data-edit]', el)?.addEventListener('click', () => { close(); itemForm(ctx, m.kind, m); });
       $('[data-del]', el)?.addEventListener('click', async () => {
@@ -247,6 +259,7 @@ async function entryForm(ctx, kind, item, rows, preset) {
 // ------------------------------------------------------------------ add / edit item
 function itemForm(ctx, kind, m = null, onSaved = null) {
   const cats = store.meta.material_categories.filter(c => c.kind === kind && +c.is_active);
+  get('/materials').then(r => rememberColours(r.rows.map(x => x.color))).catch(() => {});
   const defMin = (u) => store.meta.settings[u === 'piece' ? 'default_min_qty_piece' : 'default_min_qty_metre'] || 0;
   modal({
     title: m ? 'Edit ' + m.name : `New ${kind}`,
@@ -259,15 +272,47 @@ function itemForm(ctx, kind, m = null, onSaved = null) {
       <div class="fld"><label>Low-stock alert at</label><input class="inp" name="min_qty" type="number" step="0.01" min="0" value="${esc(m ? fmt.num(m.min_qty) : defMin('metre'))}"></div>
       <div class="fld"><label>Rate (₹ per unit)</label><input class="inp" name="rate" type="number" step="0.01" min="0" value="${esc(m?.rate ?? '')}"></div>
       ${m ? '' : `<div class="fld"><label>Opening stock</label><input class="inp" name="opening_qty" type="number" step="0.01" min="0" placeholder="0"></div>`}
-      <div class="fld wide"><label>Notes</label><textarea class="inp" name="notes" rows="2">${esc(m?.notes)}</textarea></div></div></form>`,
+      <div class="fld wide"><label>Notes</label><textarea class="inp" name="notes" rows="2">${esc(m?.notes)}</textarea></div>
+      <div class="fld wide"><label>Photo of the ${kind} <span class="hint">(optional)</span></label>
+        <div class="row" style="gap:12px;align-items:center;flex-wrap:wrap">
+          <div class="mat-pic" id="mpic" style="${swatchBg(m?.color, m?.name || kind)}"></div>
+          <label class="btn ghost sm">${icon('upload')} <span id="mpl">${m?.image_v ? 'Change photo' : 'Choose photo'}</span><input type="file" accept="image/*" hidden id="mpf"></label>
+          <button type="button" class="btn plain sm ${m?.image_v ? '' : 'hidden'}" id="mprm">Remove photo</button>
+          <span class="hint">JPG, PNG or WEBP · large photos are resized</span></div></div></div></form>`,
     foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>${m ? 'Save' : 'Add ' + kind}</button>`,
     onMount: (el, close) => {
       const f = $('#mf', el);
       f.unit.onchange = () => { if (!m) f.min_qty.value = defMin(f.unit.value); };
+      colourSuggest(f.color);
+      let pic = null, removePic = false;
+      const prev = $('#mpic', el);
+      if (m?.image_v) showPic(prev, m);
+      $('#mpf', el).onchange = (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        if (!file.type.startsWith('image/')) return toast('Please choose a photo', 'err');
+        pic = file; removePic = false;
+        prev.style.backgroundImage = `url("${URL.createObjectURL(file)}")`; prev.style.backgroundSize = 'cover'; prev.style.backgroundPosition = 'center';
+        $('#mpl', el).textContent = 'Change photo'; $('#mprm', el).classList.remove('hidden');
+      };
+      $('#mprm', el).onclick = () => {
+        pic = null; removePic = !!m?.image_v;
+        prev.setAttribute('style', swatchBg(f.color.value, f.name.value || kind)); prev.classList.remove('has-pic');
+        $('#mpl', el).textContent = 'Choose photo'; $('#mprm', el).classList.add('hidden');
+      };
+      const savePic = async (itemId) => {
+        try {
+          if (pic) {
+            const file = await shrinkImage(pic);
+            if (file.size > maxUploadMb() * 1024 * 1024) return toast(`Photo is too large (max ${maxUploadMb()} MB)`, 'err');
+            const fd = new FormData(); fd.append('file', file, file.name);
+            await api('POST', `/materials/${itemId}/image`, fd);
+          } else if (removePic) await del(`/materials/${itemId}/image`);
+        } catch (err) { toastErr(err); }
+      };
       $('[data-save]', el).onclick = async (e) => {
         const v = Object.fromEntries(new FormData(f));
         if (!m) v.kind = kind;
-        try { const saved = await busy(e.currentTarget, () => m ? put('/materials/' + m.id, v) : post('/materials', v)); close(); toast(m ? 'Saved' : `${saved.name} added ✦`); ctx.changed();
+        try { const saved = await busy(e.currentTarget, async () => { const r = await (m ? put('/materials/' + m.id, v) : post('/materials', v)); if (pic || removePic) await savePic(r.id); return r; }); close(); toast(m ? 'Saved' : `${saved.name} added ✦`); ctx.changed();
           if (onSaved) { const cat = cats.find(c => +c.id === +saved.category_id); onSaved({ ...saved, category: saved.category ?? cat?.name, available_stock: saved.available_stock ?? (+v.opening_qty || 0) }); } else reload(ctx); } catch { /* shown */ }
       };
     },

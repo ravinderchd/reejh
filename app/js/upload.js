@@ -7,6 +7,7 @@ export const PHOTO_KINDS = {
   design: { label: 'Final design', hint: 'Design / style the customer approved', chip: 'gold' },
   fabric: { label: 'Final fabric', hint: 'Fabric or colour the customer approved', chip: 'rose' },
   lace: { label: 'Final lace', hint: 'Lace, border, latkan or piping the customer approved', chip: 'green' },
+  finished: { label: 'Finished look', hint: 'Photo of the completed, stitched outfit', chip: 'amber' },
   reference: { label: 'Reference', hint: 'Inspiration, screenshots, progress photos', chip: '' },
 };
 

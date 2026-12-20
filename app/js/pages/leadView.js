@@ -2,7 +2,6 @@ import { get, post, put, del, api, blobUrl } from '../api.js';
 import { store, can, meta } from '../store.js';
 import { esc, fmt, icon, toast, toastErr, busy, modal, confirmBox, deliveryChip, statusChip, colorFor, skeleton, empty, stagger, $, $$ } from '../ui.js';
 import { PHOTO_KINDS, uploadPhotos, maxUploadMb } from '../upload.js';
-import { openVisualiser } from '../visualise.js';
 
 const SECTIONS = [['shirt', 'Shirt'], ['bottom', 'Bottom'], ['dupatta', 'Dupatta'], ['other', 'Other']];
 const PIECE = { shirt: 'Shirt', bottom: 'Bottom', dupatta: 'Dupatta', contrast: 'Contrast', other: 'Other' };
@@ -26,7 +25,10 @@ export async function render(ctx) {
     ctx.title(L.lead_no, 'Leads / ' + L.lead_no);
     const closed = ['cancelled', 'delivered'].includes(L.status);
     const cur = L.stages.find(s => !['done', 'skipped'].includes(s.status));
-    const counts = { meas: Object.keys(L.measurements).length, colors: L.colors.length, materials: L.materials.length, photos: L.attachments.length, final: L.attachments.filter(a => ['design', 'fabric', 'lace'].includes(a.kind)).length };
+    const stitched = L.stages.find(s => /stitch/i.test(s.code || s.name));
+    const finishedDue = L.can.update && !L.deleted_at && L.status !== 'cancelled' && (['shipped', 'delivered'].includes(L.status) || (stitched && ['done', 'skipped'].includes(stitched.status)));
+    const hasFinished = L.attachments.some(a => a.kind === 'finished');
+    const counts = { meas: Object.keys(L.measurements).length, colors: L.colors.length, materials: L.materials.length, photos: L.attachments.length, final: L.attachments.filter(a => ['design', 'fabric', 'lace', 'finished'].includes(a.kind)).length };
 
     ctx.view.innerHTML = `
     ${L.deleted_at ? `<div class="panel" style="background:#fbe9e7;border-color:#f3c2bb"><b style="color:var(--red)">This lead was deleted on ${fmt.dt(L.deleted_at)}.</b> ${can('records.restore') ? '<button class="btn sm" data-restore>Restore</button>' : ''}</div>` : ''}
@@ -60,8 +62,10 @@ export async function render(ctx) {
         ${cur ? `<button class="btn gold" data-next="${cur.stage_id}">Mark “${esc(cur.name)}” done ✓</button>` : ''}
         ${!cur && L.status === 'shipped' ? `<button class="btn gold" data-delivered>Mark delivered ✓</button>` : ''}
         ${L.status === 'enquiry' ? `<button class="btn ghost" data-confirm>Confirm order</button>` : ''}
+        ${finishedDue ? `<label class="btn ghost" data-finup>${icon('upload')} ${hasFinished ? 'Add another finished look' : 'Upload finished look'}<input type="file" accept="image/*" multiple hidden></label>` : ''}
         <span class="spacer"></span></div>` : ''}
       ${L.status === 'cancelled' && L.can.update ? `<div style="text-align:center;margin-top:10px"><button class="btn ghost" data-reopen>Reopen order</button></div>` : ''}
+      ${closed && finishedDue ? `<div style="text-align:center;margin-top:10px"><label class="btn ghost" data-finup>${icon('upload')} ${hasFinished ? 'Add another finished look' : 'Upload finished look'}<input type="file" accept="image/*" multiple hidden></label></div>` : ''}
     </section>
 
     <section class="panel">
@@ -124,9 +128,16 @@ export async function render(ctx) {
     if (tab === 'design') {
       const entries = Object.entries(DESIGN).filter(([k]) => L.design?.[k]);
       const edit = L.can.update && !L.deleted_at;
-      box.innerHTML = `<div class="final-box">
-          <div class="row" style="gap:10px"><div class="eyebrow">Finalised by the customer</div><span class="spacer"></span>
-            <button class="btn gold sm" data-vis>✦ Visualise the outfit</button></div>
+      const done = L.attachments.filter(a => a.kind === 'finished');
+      box.innerHTML = `<div class="final-box finished-box">
+          <div class="eyebrow">Finished look</div>
+          <h4 class="serif" style="margin:4px 0 10px;color:var(--crimson);font-size:18px">The completed, stitched outfit</h4>
+          <div class="gallery">${done.map(card).join('')}
+            ${edit ? `<label class="gadd" data-addk="finished">${icon('upload')}<span>Upload finished look</span><input type="file" accept="image/*" multiple hidden></label>` : ''}</div>
+          ${!done.length && !edit ? '<p class="hint">No photo of the finished outfit yet</p>' : ''}
+        </div>
+        <div class="final-box" style="margin-top:16px">
+          <div class="eyebrow">Finalised by the customer</div>
           <div class="final-grid">${['design', 'fabric', 'lace'].map(k => {
             const list = L.attachments.filter(a => a.kind === k);
             return `<div class="final-col"><h4>${PHOTO_KINDS[k].label} <small>${list.length || ''}</small></h4>
@@ -138,7 +149,6 @@ export async function render(ctx) {
         ${entries.length ? `<div class="g2e" style="margin-top:18px">${entries.map(([k, l]) => `<div><div class="eyebrow" style="margin-bottom:6px">${l}</div><div class="spec">${esc(L.design[k])}</div></div>`).join('')}</div>`
         : empty('No design notes yet', '', edit ? `<a class="btn" href="#/leads/${L.id}/edit">Add design notes</a>` : '')}`;
       wireGallery(box);
-      $('[data-vis]', box).onclick = (e) => visualise(e.currentTarget);
       $$('[data-addk]', box).forEach(lbl => {
         const inp = $('input', lbl);
         inp.onchange = () => inp.files.length && doUpload([...inp.files], lbl.dataset.addk, lbl);
@@ -282,36 +292,6 @@ export async function render(ctx) {
     });
   };
 
-  // ---------------------------------------------------------------- outfit visualiser
-  const visualise = async (btn) => {
-    btn.disabled = true;
-    const edit = L.can.update && !L.deleted_at;
-    const imgOf = async (a) => { if (!urls.has(+a.id)) urls.set(+a.id, await blobUrl('/attachments/' + a.id)); return { key: 'a' + a.id, label: a.caption || a.original_name, kind: a.kind, url: urls.get(+a.id) }; };
-    let sources = [];
-    try { sources = await Promise.all(L.attachments.filter(a => a.mime?.startsWith('image/') && !/^Visualised/.test(a.caption || '')).map(imgOf)); } catch { /* skip missing */ }
-    btn.disabled = false;
-    const col = (piece) => { const c = L.colors.find(x => x.piece === piece); return c ? (/^#[0-9a-f]{3,6}$/i.test(c.color_code || '') ? c.color_code : colorFor(c.color_name || c.description)) : null; };
-    let changed = false;
-    await openVisualiser(sources, {
-      title: 'Visualise ' + L.lead_no, category: L.category, kids: L.collection === 'kids',
-      colors: { top: col('shirt'), bottom: col('bottom'), dupatta: col('dupatta') },
-      storageKey: 'rc_vis_' + L.id, footer: `Reejh Closet · ${L.lead_no} · ${L.customer_name}`,
-      addPhoto: edit ? async (file, kind) => {
-        const before = new Set(L.attachments.map(a => +a.id));
-        if (!(await uploadPhotos(L.id, [file], kind))) return null;
-        L = await get('/leads/' + L.id); changed = true;
-        const a = L.attachments.find(x => !before.has(+x.id));
-        return a ? imgOf(a) : null;
-      } : null,
-      onSave: edit ? async (blob, style) => {
-        const ok = await uploadPhotos(L.id, [new File([blob], `${L.lead_no}-visualised.png`, { type: 'image/png' })], 'design', 'Visualised design · ' + style);
-        if (!ok) throw new Error('upload failed');
-        changed = true; toast('Saved as a final design photo ✦');
-      } : null,
-    });
-    if (changed) refresh(await get('/leads/' + L.id));
-  };
-
   const doUpload = async (files, kind, zone) => {
     zone?.classList.add('busy');
     const ok = await uploadPhotos(L.id, files, kind);
@@ -387,6 +367,8 @@ export async function render(ctx) {
   const bind = () => {
     $$('.st[data-stage]').forEach(s => s.onclick = () => stageModal(s.dataset.stage));
     $('[data-next]')?.addEventListener('click', e => stageModal(e.currentTarget.dataset.next, true));
+    const fin = $('[data-finup]');
+    if (fin) { const inp = $('input', fin); inp.onchange = () => inp.files.length && doUpload([...inp.files], 'finished', fin); }
     $('[data-delivered]')?.addEventListener('click', e => setStatus('delivered', 'Marked delivered ✦', e.currentTarget));
     $('[data-confirm]')?.addEventListener('click', e => setStatus('confirmed', 'Order confirmed', e.currentTarget));
     $('[data-reopen]')?.addEventListener('click', e => setStatus('reopen', 'Order reopened', e.currentTarget));

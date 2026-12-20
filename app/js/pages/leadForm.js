@@ -1,8 +1,7 @@
-import { get, post, put, qs, blobUrl } from '../api.js';
+import { get, post, put, qs } from '../api.js';
 import { store, can, meta } from '../store.js';
-import { esc, fmt, toast, busy, modal, debounce, colorFor, statusChip, skeleton, icon, $, $$ } from '../ui.js';
+import { esc, fmt, toast, busy, modal, debounce, colorFor, statusChip, skeleton, icon, colourSuggest, rememberColours, $, $$ } from '../ui.js';
 import { PHOTO_KINDS, uploadPhotos, maxUploadMb } from '../upload.js';
-import { openVisualiser } from '../visualise.js';
 
 const SECTIONS = [['shirt', 'Shirt'], ['bottom', 'Bottom'], ['dupatta', 'Dupatta'], ['other', 'Other']];
 const PIECES = [['shirt', 'Shirt / Kameez'], ['bottom', 'Bottom'], ['dupatta', 'Dupatta'], ['contrast', 'Contrast']];
@@ -86,8 +85,7 @@ export async function render(ctx) {
 
       <div data-pane="design" class="hidden">
         <div class="final-box" style="margin-bottom:16px">
-          <div class="row" style="gap:10px"><div class="eyebrow">Finalised by the customer</div><span class="spacer"></span>
-            <button type="button" class="btn gold sm" data-vis>✦ Visualise the outfit</button></div>
+          <div class="eyebrow">Finalised by the customer</div>
           <div class="final-grid">${['design', 'fabric', 'lace'].map(k => {
             const have = (L.attachments || []).filter(a => a.kind === k).length;
             return `<div class="final-col"><h4>${PHOTO_KINDS[k].label} photos ${have ? `<small>${have} already saved</small>` : ''}</h4>
@@ -180,29 +178,6 @@ export async function render(ctx) {
     inp.value = '';
     drawPicks(k);
   });
-
-  // preview the outfit from the picked photos (and photos already on this lead), before saving
-  $('[data-vis]', form).onclick = async (e) => {
-    const btn = e.currentTarget; btn.disabled = true;
-    const sources = [];
-    for (const k of ['fabric', 'lace', 'design']) pending[k].filter(f => f.type.startsWith('image/')).forEach((f, i) => sources.push({ key: `p-${k}-${i}-${f.name}`, label: f.name, kind: k, url: URL.createObjectURL(f) }));
-    for (const a of (L.attachments || []).filter(a => a.mime?.startsWith('image/') && !/^Visualised/.test(a.caption || ''))) {
-      try { sources.push({ key: 'a' + a.id, label: a.caption || a.original_name, kind: a.kind, url: await blobUrl('/attachments/' + a.id) }); } catch { /* skip */ }
-    }
-    btn.disabled = false;
-    const col = (k) => { const code = form[`c_${k}_code`]?.value.trim(), name = form[`c_${k}_name`]?.value.trim(); return /^#[0-9a-f]{3,6}$/i.test(code || '') ? code : name ? colorFor(name) : null; };
-    const coll = m.collections.find(c => +c.id === +collectionId);
-    await openVisualiser(sources, {
-      title: 'Visualise the outfit', category: $('#cat').selectedOptions[0]?.textContent || '', kids: coll?.code === 'kids',
-      colors: { top: col('shirt'), bottom: col('bottom'), dupatta: col('dupatta') },
-      storageKey: 'rc_vis_' + (id || 'new'), footer: 'Reejh Closet' + (L.lead_no ? ' · ' + L.lead_no : ''),
-      addPhoto: async (file, kind) => { pending[kind].push(file); drawPicks(kind); return { key: `p-${kind}-${Date.now()}`, label: file.name, kind, url: URL.createObjectURL(file) }; },
-      onSave: async (blob, style) => {
-        pending.design.push(new File([blob], `visualised-${style.toLowerCase().replace(/\W+/g, '-')}.png`, { type: 'image/png' }));
-        drawPicks('design'); toast('Added to Final design — it is uploaded when you save the lead');
-      },
-    });
-  };
 
   $$('#ftabs .tab').forEach(t => t.onclick = () => {
     $$('#ftabs .tab').forEach(x => x.classList.toggle('on', x === t));
@@ -298,6 +273,10 @@ export async function render(ctx) {
   form.order_date.addEventListener('change', drawStatus);
   drawStatus();
 
+  // ---------------- colour suggestions while typing ----------------
+  for (const [k] of PIECES) colourSuggest(form[`c_${k}_name`]);
+  if (can('stock.view')) get('/materials').then(r => rememberColours(r.rows.map(x => x.color))).catch(() => {});
+
   // ---------------- colour swatches ----------------
   const paintSwatches = () => PIECES.forEach(([k]) => {
     const sw = $(`[data-sw="${k}"]`); if (!sw) return;
@@ -363,11 +342,7 @@ export async function render(ctx) {
       let up = 0;
       if (waiting) {
         btn.disabled = true; btn.textContent = 'Uploading photos…';
-        for (const k of ['design', 'fabric', 'lace']) {
-          const vis = pending[k].filter(f => /^visualised-/.test(f.name));
-          up += await uploadPhotos(saved.id, pending[k].filter(f => !vis.includes(f)), k);
-          if (vis.length) up += await uploadPhotos(saved.id, vis, k, 'Visualised design');
-        }
+        for (const k of ['design', 'fabric', 'lace']) up += await uploadPhotos(saved.id, pending[k], k);
       }
       toast((id ? 'Saved' : `Lead ${saved.lead_no} created ✦`) + (waiting ? ` · ${up} of ${waiting} photo${waiting === 1 ? '' : 's'} uploaded` : ''));
       ctx.changed();

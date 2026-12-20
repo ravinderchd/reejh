@@ -21,6 +21,10 @@ final class MaterialController
             array_push($p, $like, $like, $like, $like);
         }
         $rows = Db::all('SELECT * FROM v_material_stock WHERE ' . implode(' AND ', $w) . ' ORDER BY kind, category, name, color', $p);
+        $pics = [];
+        foreach (Db::all('SELECT id, image_path FROM materials WHERE image_path IS NOT NULL') as $r) $pics[(int) $r['id']] = substr(md5((string) $r['image_path']), 0, 8);
+        foreach ($rows as &$r) $r['image_v'] = $pics[(int) $r['id']] ?? null;
+        unset($r);
         $totals = Db::all('SELECT * FROM v_stock_totals' . ($kind ? ' WHERE kind = ?' : ''), $kind ? [$kind] : []);
         $today = Db::one("SELECT
                 COALESCE(SUM(CASE WHEN t.txn_type IN ('OPENING','PURCHASE','RETURN','ADJUST_IN') THEN t.qty END),0) AS qty_in,
@@ -36,6 +40,8 @@ final class MaterialController
         $m = Db::one('SELECT * FROM v_material_stock WHERE id = ?', [$id]) ?? Http::fail(404, 'Item not found');
         $m['notes'] = Db::val('SELECT notes FROM materials WHERE id = ?', [$id]);
         $m['rate'] = Db::val('SELECT rate FROM materials WHERE id = ?', [$id]);
+        $img = Db::val('SELECT image_path FROM materials WHERE id = ?', [$id]);
+        $m['image_v'] = $img ? substr(md5((string) $img), 0, 8) : null;
         $m['ledger'] = Db::all('SELECT t.id, t.txn_type, t.qty, t.txn_date, t.note, t.supplier, t.created_at, t.voided_at, t.void_reason,
                                        u.name AS user_name, l.lead_no, t.lead_id
                                   FROM stock_transactions t
@@ -95,6 +101,47 @@ final class MaterialController
             Audit::log('material', $id, 'delete', "Deleted {$m['name']}");
         });
         return ['deleted' => true];
+    }
+
+    // ---------------------------------------------------------------- photo of the fabric / lace (optional, one per item)
+    private const IMAGE_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+
+    public static function uploadImage(int $id): array
+    {
+        Auth::need('materials.manage');
+        $m = Db::one('SELECT name, image_path FROM materials WHERE id = ? AND deleted_at IS NULL', [$id]) ?? Http::fail(404, 'Item not found');
+        $f = $_FILES['file'] ?? null;
+        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) Http::fail(422, 'Please choose a photo to upload');
+        $max = (int) Env::get('UPLOAD_MAX_MB', '8') * 1024 * 1024;
+        if ($f['size'] > $max) Http::fail(422, 'Photo is too large (max ' . Env::get('UPLOAD_MAX_MB', '8') . ' MB)');
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']) ?: '';
+        if (!isset(self::IMAGE_TYPES[$mime])) Http::fail(422, 'Only JPG, PNG or WEBP photos are allowed');
+        $path = "materials/$id/" . bin2hex(random_bytes(10)) . '.' . self::IMAGE_TYPES[$mime];
+        FileStore::put($path, $f['tmp_name'], $mime);
+        Db::update('materials', ['image_path' => $path, 'image_mime' => $mime, 'updated_by' => Auth::id()], 'id = ?', [$id]);
+        if ($m['image_path']) FileStore::delete($m['image_path']);
+        Audit::log('material', $id, 'update', ($m['image_path'] ? 'Changed' : 'Added') . " photo of {$m['name']}");
+        return self::get($id);
+    }
+
+    public static function image(int $id): never
+    {
+        Auth::need('stock.view');
+        $m = Db::one('SELECT name, image_path, image_mime FROM materials WHERE id = ?', [$id]);
+        if (!$m || !$m['image_path']) Http::fail(404, 'No photo');
+        FileStore::send($m['image_path'], (string) $m['image_mime'], $m['name'] . '.' . (self::IMAGE_TYPES[$m['image_mime']] ?? 'jpg'));
+    }
+
+    public static function deleteImage(int $id): array
+    {
+        Auth::need('materials.manage');
+        $m = Db::one('SELECT name, image_path FROM materials WHERE id = ?', [$id]) ?? Http::fail(404, 'Item not found');
+        if ($m['image_path']) {
+            Db::update('materials', ['image_path' => null, 'image_mime' => null, 'updated_by' => Auth::id()], 'id = ?', [$id]);
+            FileStore::delete($m['image_path']);
+            Audit::log('material', $id, 'update', "Removed photo of {$m['name']}");
+        }
+        return self::get($id);
     }
 
     public static function restore(int $id): array
