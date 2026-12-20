@@ -15,3 +15,7 @@ Thumbs.db
 
 # client documents stay local (private)
 /docs/
+
+# live database credentials (never commit)
+.livedb
+.livedb*
