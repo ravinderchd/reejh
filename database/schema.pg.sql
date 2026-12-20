@@ -261,6 +261,7 @@ CREATE TABLE lead_attachments (
   mime          VARCHAR(80)  NULL,
   size_bytes    INTEGER      NULL,
   caption       VARCHAR(255) NULL,
+  kind          VARCHAR(20)  NOT NULL DEFAULT 'reference' CHECK (kind IN ('design','fabric','reference')),
   uploaded_by   INTEGER      NULL,
   created_at    TIMESTAMP(0) NOT NULL DEFAULT LOCALTIMESTAMP(0)
 );

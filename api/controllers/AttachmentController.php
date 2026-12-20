@@ -4,6 +4,9 @@ declare(strict_types=1);
 /** Reference photos / design files on a lead. Kept private (uploads/ or a private Supabase bucket) and served only to signed-in users. */
 final class AttachmentController
 {
+    /** design = finalised design, fabric = finalised fabric (both approved by the customer), reference = anything else */
+    public const KINDS = ['design' => 'Final design', 'fabric' => 'Final fabric', 'reference' => 'Reference'];
+    private const COLS = 'id, original_name, mime, size_bytes, caption, kind, created_at';
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif', 'application/pdf' => 'pdf'];
 
     public static function upload(int $leadId): array
@@ -21,14 +24,39 @@ final class AttachmentController
         $name = bin2hex(random_bytes(12)) . '.' . self::TYPES[$mime];
         FileStore::put("leads/$leadId/$name", $f['tmp_name'], $mime);
 
+        $kind = self::kind($_POST['kind'] ?? 'reference');
         $original = mb_substr(basename((string) $f['name']), 0, 255);
         $id = Db::insert('lead_attachments', [
             'lead_id' => $leadId, 'file_path' => "leads/$leadId/$name", 'original_name' => $original, 'mime' => $mime,
             'size_bytes' => (int) $f['size'], 'caption' => mb_substr(trim((string) ($_POST['caption'] ?? '')), 0, 255) ?: null,
-            'uploaded_by' => Auth::id(),
+            'kind' => $kind, 'uploaded_by' => Auth::id(),
         ]);
-        Audit::log('lead', $leadId, 'update', "Added photo/file: $original");
-        return Db::one('SELECT id, original_name, mime, size_bytes, caption, created_at FROM lead_attachments WHERE id = ?', [$id]);
+        Audit::log('lead', $leadId, 'update', 'Added ' . strtolower(self::KINDS[$kind]) . " photo: $original");
+        return Db::one('SELECT ' . self::COLS . ' FROM lead_attachments WHERE id = ?', [$id]);
+    }
+
+    /** Change a photo's type (final design / fabric / reference) or caption. */
+    public static function update(int $id): array
+    {
+        Auth::need('leads.update');
+        $in = Http::body();
+        $set = [];
+        if (array_key_exists('kind', $in)) $set['kind'] = self::kind($in['kind']);
+        if (array_key_exists('caption', $in)) $set['caption'] = mb_substr(trim((string) $in['caption']), 0, 255) ?: null;
+        $a = Db::one('SELECT a.* FROM lead_attachments a JOIN leads l ON l.id = a.lead_id WHERE a.id = ? AND l.deleted_at IS NULL', [$id]) ?? Http::fail(404, 'File not found');
+        if ($set) {
+            Db::q('UPDATE lead_attachments SET ' . implode(', ', array_map(fn ($k) => "$k = ?", array_keys($set))) . ' WHERE id = ?', [...array_values($set), $id]);
+            $what = isset($set['kind']) && $set['kind'] !== $a['kind'] ? 'marked as ' . strtolower(self::KINDS[$set['kind']]) : 'caption updated';
+            Audit::log('lead', (int) $a['lead_id'], 'update', "Photo {$a['original_name']} $what");
+        }
+        return Db::one('SELECT ' . self::COLS . ' FROM lead_attachments WHERE id = ?', [$id]);
+    }
+
+    private static function kind(mixed $k): string
+    {
+        $k = strtolower(trim((string) $k)) ?: 'reference';
+        if (!isset(self::KINDS[$k])) Http::fail(422, 'Photo type must be final design, fabric or reference', ['fields' => ['kind']]);
+        return $k;
     }
 
     public static function show(int $id): never

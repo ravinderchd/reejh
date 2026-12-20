@@ -30,13 +30,31 @@ and is not reachable from Vercel. `seed.pg.sql` is generated from `seed.sql`: ed
 
 `/api/health` shows whether the database is reachable, without revealing any secret.
 
+## Updating an existing database
+
+New columns come as files in `database/migrations/` (one `.mysql.sql` and one `.pg.sql` each). Run the one for your database once, before deploying the code that needs it:
+
+- `2026-12-20-photo-type` — order photos get a type: final design, final fabric or reference. In Supabase, paste the `.pg.sql` file into the SQL editor and run it (safe to run twice).
+
+## Sample data (for trying things out)
+
+`tools/sample-data.mjs` loads a realistic set of stock items, customers and orders (with design and fabric photos) through the API, and then checks the results, so it doubles as an end-to-end test. It asks for the owner's username and password.
+
+```
+node tools/sample-data.mjs load   https://reejh.vercel.app
+node tools/sample-data.mjs remove https://reejh.vercel.app
+```
+
+Everything it creates is marked (stock variant "Sample", phone numbers 90000 001xx, note "SAMPLE DATA"). `remove` deletes the sample photos and moves the sample records to Deleted Items; it leaves your own records alone.
+
 ## Folders
 
 | Path | What it is |
 |---|---|
 | `api/` | REST API (`index.php` front controller, `routes.php`, `controllers/`, `lib/`) |
 | `app/` | The web app: `index.html`, `css/app.css`, `js/app.js` (shell + router), `js/pages/*` |
-| `database/` | `schema.sql` (tables, views, triggers) and `seed.sql` (roles, permissions, categories, stages, fields) |
+| `database/` | `schema.sql` (tables, views, triggers), `seed.sql` (roles, permissions, categories, stages, fields), `migrations/` (changes for existing databases) |
+| `tools/` | `sample-data.mjs`: load / remove sample data and test the system end to end |
 | `uploads/` | Order photos (not in git) |
 | `docs/` | Client documents |
 | `PLAN.html`, `app-outline.html` | The plan and the clickable layout prototype |

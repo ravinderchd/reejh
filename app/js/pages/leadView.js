@@ -1,6 +1,7 @@
 import { get, post, put, del, api, blobUrl } from '../api.js';
 import { store, can, meta } from '../store.js';
 import { esc, fmt, icon, toast, toastErr, busy, modal, confirmBox, deliveryChip, statusChip, colorFor, skeleton, empty, stagger, $, $$ } from '../ui.js';
+import { PHOTO_KINDS, uploadPhotos, maxUploadMb } from '../upload.js';
 
 const SECTIONS = [['shirt', 'Shirt'], ['bottom', 'Bottom'], ['dupatta', 'Dupatta'], ['other', 'Other']];
 const PIECE = { shirt: 'Shirt', bottom: 'Bottom', dupatta: 'Dupatta', contrast: 'Contrast', other: 'Other' };
@@ -10,6 +11,8 @@ const DESIGN = { outfit_description: 'Outfit design', neck_design: 'Neck design'
 const LM_STATUS = { planned: ['Planned', ''], reserved: ['Reserved', 'gold'], used: ['Used', 'rose'], returned: ['Returned', 'green'], cancelled: ['Released', ''] };
 
 let tab = 'order';
+let upKind = 'design';
+const urls = new Map();   // attachment id → blob URL, kept while the app is open
 
 export async function render(ctx) {
   const id = +ctx.params[0];
@@ -22,7 +25,7 @@ export async function render(ctx) {
     ctx.title(L.lead_no, 'Leads / ' + L.lead_no);
     const closed = ['cancelled', 'delivered'].includes(L.status);
     const cur = L.stages.find(s => !['done', 'skipped'].includes(s.status));
-    const counts = { meas: Object.keys(L.measurements).length, colors: L.colors.length, materials: L.materials.length, photos: L.attachments.length };
+    const counts = { meas: Object.keys(L.measurements).length, colors: L.colors.length, materials: L.materials.length, photos: L.attachments.length, final: L.attachments.filter(a => a.kind === 'design' || a.kind === 'fabric').length };
 
     ctx.view.innerHTML = `
     ${L.deleted_at ? `<div class="panel" style="background:#fbe9e7;border-color:#f3c2bb"><b style="color:var(--red)">This lead was deleted on ${fmt.dt(L.deleted_at)}.</b> ${can('records.restore') ? '<button class="btn sm" data-restore>Restore</button>' : ''}</div>` : ''}
@@ -63,7 +66,7 @@ export async function render(ctx) {
     <section class="panel">
       <div class="tabs" id="vtabs">
         ${[['order', 'Order'], ['meas', 'Measurements', counts.meas], ['colors', 'Colours', counts.colors], ['materials', 'Fabric & Lace', counts.materials],
-           ['design', 'Design'], ['photos', 'Photos', counts.photos], ['history', 'History']]
+           ['design', 'Design', counts.final], ['photos', 'Photos', counts.photos], ['history', 'History']]
           .map(([k, l, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${l}${n ? `<span class="n">${n}</span>` : ''}</span>`).join('')}
       </div>
       <div id="tabbody"></div>
@@ -119,8 +122,24 @@ export async function render(ctx) {
     }
     if (tab === 'design') {
       const entries = Object.entries(DESIGN).filter(([k]) => L.design?.[k]);
-      box.innerHTML = entries.length ? `<div class="g2e">${entries.map(([k, l]) => `<div><div class="eyebrow" style="margin-bottom:6px">${l}</div><div class="spec">${esc(L.design[k])}</div></div>`).join('')}</div>`
-        : empty('No design notes yet', '', L.can.update ? `<a class="btn" href="#/leads/${L.id}/edit">Add design notes</a>` : '');
+      const edit = L.can.update && !L.deleted_at;
+      box.innerHTML = `<div class="final-box">
+          <div class="eyebrow">Finalised by the customer</div>
+          <div class="final-grid">${['design', 'fabric'].map(k => {
+            const list = L.attachments.filter(a => a.kind === k);
+            return `<div class="final-col"><h4>${PHOTO_KINDS[k].label} <small>${list.length || ''}</small></h4>
+              <div class="gallery sm">${list.map(card).join('')}
+                ${edit ? `<label class="gadd" data-addk="${k}">${icon('upload')}<span>Add ${k} photo</span><input type="file" accept="image/*,application/pdf" multiple hidden></label>` : ''}</div>
+              ${!list.length && !edit ? '<p class="hint">No photo yet</p>' : ''}</div>`;
+          }).join('')}</div>
+        </div>
+        ${entries.length ? `<div class="g2e" style="margin-top:18px">${entries.map(([k, l]) => `<div><div class="eyebrow" style="margin-bottom:6px">${l}</div><div class="spec">${esc(L.design[k])}</div></div>`).join('')}</div>`
+        : empty('No design notes yet', '', edit ? `<a class="btn" href="#/leads/${L.id}/edit">Add design notes</a>` : '')}`;
+      wireGallery(box);
+      $$('[data-addk]', box).forEach(lbl => {
+        const inp = $('input', lbl);
+        inp.onchange = () => inp.files.length && doUpload([...inp.files], lbl.dataset.addk, lbl);
+      });
     }
     if (tab === 'materials') drawMaterials(box);
     if (tab === 'photos') drawPhotos(box);
@@ -208,49 +227,84 @@ export async function render(ctx) {
   };
 
   // ---------------------------------------------------------------- photos
-  const drawPhotos = async (box) => {
-    box.innerHTML = `${L.can.update && !L.deleted_at ? `<label class="drop" id="drop">${icon('upload')}<div>Drop photos here or <b style="color:var(--ruby)">browse</b> — JPG, PNG, WEBP or PDF up to ${+store.meta.upload_max_mb || 8} MB. Large photos are resized automatically</div>
-        <input type="file" accept="image/*,application/pdf" multiple hidden id="fileinp"></label>` : ''}
-      <div class="gallery" style="margin-top:14px" id="gal">${L.attachments.map(a => `<div class="gimg" data-att="${a.id}" data-mime="${esc(a.mime)}">
-        ${a.mime.startsWith('image/') ? '<div class="skel" style="width:100%;height:100%"></div>' : `<div style="display:flex;align-items:center;justify-content:center;height:100%;flex-direction:column;gap:6px">${icon('box')}<span class="hint">${esc(a.original_name)}</span></div>`}
-        ${a.caption ? `<div class="cap">${esc(a.caption)}</div>` : ''}${L.can.update ? `<button class="del" data-delatt="${a.id}" title="Remove">✕</button>` : ''}</div>`).join('')}</div>
-      ${!L.attachments.length && !L.can.update ? empty('No photos') : ''}`;
-    $$('#drop svg', box).forEach(s => s.setAttribute('style', 'width:26px;height:26px;stroke:var(--rose);fill:none;stroke-width:1.6;margin:0 auto 6px;display:block'));
+  const card = (a) => `<div class="gimg" data-att="${a.id}" data-mime="${esc(a.mime)}">
+      ${a.mime.startsWith('image/') ? (urls.has(+a.id) ? `<img src="${urls.get(+a.id)}" alt="">` : '<div class="skel" style="width:100%;height:100%"></div>')
+        : `<div style="display:flex;align-items:center;justify-content:center;height:100%;flex-direction:column;gap:6px">${icon('box')}<span class="hint">${esc(a.original_name)}</span></div>`}
+      <span class="chip kchip ${PHOTO_KINDS[a.kind]?.chip || ''}">${PHOTO_KINDS[a.kind]?.label || 'Reference'}</span>
+      ${a.caption ? `<div class="cap">${esc(a.caption)}</div>` : ''}
+      ${L.can.update && !L.deleted_at ? `<button class="edit" data-editatt="${a.id}" title="Change type or caption">✎</button><button class="del" data-delatt="${a.id}" title="Remove">✕</button>` : ''}</div>`;
+
+  const wireGallery = (box) => {
     for (const g of $$('[data-att]', box)) {
-      if (!g.dataset.mime.startsWith('image/')) { g.onclick = async (e) => { if (e.target.closest('[data-delatt]')) return; window.open(await blobUrl('/attachments/' + g.dataset.att), '_blank'); }; continue; }
-      blobUrl('/attachments/' + g.dataset.att).then(url => {
+      const id = +g.dataset.att;
+      if (!g.dataset.mime.startsWith('image/')) { g.onclick = async (e) => { if (e.target.closest('button')) return; window.open(await blobUrl('/attachments/' + id), '_blank'); }; continue; }
+      const show = (url) => {
         g.querySelector('.skel')?.replaceWith(Object.assign(document.createElement('img'), { src: url, alt: '' }));
         g.onclick = (e) => {
-          if (e.target.closest('[data-delatt]')) return;
-          const lb = document.createElement('div'); lb.className = 'lightbox'; lb.innerHTML = `<img src="${url}" alt="">`;
+          if (e.target.closest('button')) return;
+          const a = L.attachments.find(x => +x.id === id);
+          const lb = document.createElement('div'); lb.className = 'lightbox';
+          lb.innerHTML = `<img src="${url}" alt="">${a ? `<div class="lb-cap">${PHOTO_KINDS[a.kind]?.label || ''}${a.caption ? ' · ' + esc(a.caption) : ''}</div>` : ''}`;
           lb.onclick = () => lb.remove(); document.body.appendChild(lb);
         };
-      }).catch(() => {});
+      };
+      if (urls.has(id)) show(urls.get(id));
+      else blobUrl('/attachments/' + id).then(url => { urls.set(id, url); show(url); }).catch(() => {});
     }
     $$('[data-delatt]', box).forEach(b => b.onclick = async (e) => {
       e.stopPropagation();
       if (!(await confirmBox('Remove this photo?', { ok: 'Remove', danger: true }))) return;
       try { await del('/attachments/' + b.dataset.delatt); refresh(await get('/leads/' + L.id), 'Removed'); } catch (err) { toastErr(err); }
     });
+    $$('[data-editatt]', box).forEach(b => b.onclick = (e) => { e.stopPropagation(); editPhoto(+b.dataset.editatt); });
+  };
+
+  const editPhoto = (id) => {
+    const a = L.attachments.find(x => +x.id === id);
+    let kind = a.kind || 'reference';
+    modal({
+      title: a.original_name || 'Photo',
+      body: `<form class="form" id="phf">
+        <div class="fld"><span class="lb">This photo is</span><div class="seg wrap" id="kseg">${Object.entries(PHOTO_KINDS).map(([k, v]) => `<button type="button" data-k="${k}" class="${k === kind ? 'on' : ''}">${v.label}</button>`).join('')}</div>
+          <span class="hint" id="khint">${PHOTO_KINDS[kind].hint}</span></div>
+        <div class="fld"><label>Caption</label><input class="inp" name="caption" value="${esc(a.caption)}" placeholder="e.g. Approved on WhatsApp, 12 Dec"></div></form>`,
+      foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Save</button>`,
+      onMount: (el, close) => {
+        $$('#kseg button', el).forEach(btn => btn.onclick = () => { kind = btn.dataset.k; $$('#kseg button', el).forEach(x => x.classList.toggle('on', x === btn)); $('#khint', el).textContent = PHOTO_KINDS[kind].hint; });
+        $('#phf', el).onsubmit = (e) => { e.preventDefault(); $('[data-save]', el).click(); };
+        $('[data-save]', el).onclick = async (e) => {
+          try { await busy(e.currentTarget, () => put('/attachments/' + id, { kind, caption: $('#phf', el).caption.value })); close(); refresh(await get('/leads/' + L.id), 'Photo updated'); } catch { /* shown */ }
+        };
+      },
+    });
+  };
+
+  const doUpload = async (files, kind, zone) => {
+    zone?.classList.add('busy');
+    const ok = await uploadPhotos(L.id, files, kind);
+    zone?.classList.remove('busy');
+    if (ok) refresh(await get('/leads/' + L.id), `${ok} ${PHOTO_KINDS[kind].label.toLowerCase()} photo${ok === 1 ? '' : 's'} uploaded ✦`);
+  };
+
+  const drawPhotos = (box) => {
+    const edit = L.can.update && !L.deleted_at;
+    const groups = Object.keys(PHOTO_KINDS).map(k => [k, L.attachments.filter(a => (a.kind || 'reference') === k)]).filter(([, list]) => list.length);
+    box.innerHTML = `${edit ? `<div class="row" style="margin-bottom:10px;gap:10px;flex-wrap:wrap"><span class="lb">Upload as</span>
+        <div class="seg wrap" id="ukseg">${Object.entries(PHOTO_KINDS).map(([k, v]) => `<button type="button" data-k="${k}" class="${k === upKind ? 'on' : ''}">${v.label}</button>`).join('')}</div>
+        <span class="hint" id="ukhint">${PHOTO_KINDS[upKind].hint}</span></div>
+      <label class="drop" id="drop">${icon('upload')}<div>Drop photos here or <b style="color:var(--ruby)">browse</b> — JPG, PNG, WEBP or PDF up to ${maxUploadMb()} MB. Large photos are resized automatically</div>
+        <input type="file" accept="image/*,application/pdf" multiple hidden id="fileinp"></label>` : ''}
+      ${groups.map(([k, list]) => `<h4 class="ghead">${PHOTO_KINDS[k].label} <small>${list.length}</small></h4><div class="gallery">${list.map(card).join('')}</div>`).join('')}
+      ${!L.attachments.length && !edit ? empty('No photos') : ''}`;
+    $$('#drop svg', box).forEach(s => s.setAttribute('style', 'width:26px;height:26px;stroke:var(--rose);fill:none;stroke-width:1.6;margin:0 auto 6px;display:block'));
+    wireGallery(box);
+    $$('#ukseg button', box).forEach(b => b.onclick = () => { upKind = b.dataset.k; $$('#ukseg button', box).forEach(x => x.classList.toggle('on', x === b)); $('#ukhint', box).textContent = PHOTO_KINDS[upKind].hint; });
     const inp = $('#fileinp', box), drop = $('#drop', box);
-    const upload = async (files) => {
-      const maxMb = +store.meta.upload_max_mb || 8;
-      let ok = 0;
-      if (drop) drop.classList.add('busy');
-      for (const original of files) {
-        const file = await shrinkImage(original);
-        if (file.size > maxMb * 1024 * 1024) { toast(`${original.name} is too large (max ${maxMb} MB)`, 'err'); continue; }
-        const fd = new FormData(); fd.append('file', file, file.name);
-        try { await api('POST', `/leads/${L.id}/attachments`, fd); ok++; } catch (err) { toastErr(err); }
-      }
-      if (drop) drop.classList.remove('busy');
-      if (ok) refresh(await get('/leads/' + L.id), `${ok} file(s) uploaded`);
-    };
     if (inp) {
-      inp.onchange = () => inp.files.length && upload([...inp.files]);
+      inp.onchange = () => inp.files.length && doUpload([...inp.files], upKind, drop);
       drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
       drop.ondragleave = () => drop.classList.remove('over');
-      drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); e.dataTransfer.files.length && upload([...e.dataTransfer.files]); };
+      drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); e.dataTransfer.files.length && doUpload([...e.dataTransfer.files], upKind, drop); };
     }
   };
 
@@ -338,22 +392,4 @@ function mCard(f, v) {
   if (f.input_type === 'yesno') return `<div class="mf"><label>${esc(f.label)}</label><span class="${v === 'yes' ? 'y' : 'n'}">${v === 'yes' ? '✓ Yes' : '✕ No'}</span></div>`;
   if (f.input_type === 'text' || f.input_type === 'select') return `<div class="mf text"><label>${esc(f.label)}</label><b>${esc(v)}</b></div>`;
   return `<div class="mf"><label>${esc(f.label)}</label><b>${esc(v)} ${f.unit ? `<small>${esc(f.unit)}</small>` : ''}</b></div>`;
-}
-
-/** Phone photos are often 4–12 MB: resize to at most 2400px and re-encode as JPEG before upload. */
-async function shrinkImage(file) {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1.2 * 1024 * 1024) return file;
-  try {
-    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-    const g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);   // PNG transparency → white
-    g.drawImage(bmp, 0, 0, c.width, c.height);
-    bmp.close?.();
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
-    if (!blob || blob.size >= file.size) return file;
-    return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
-  } catch { return file; }
 }

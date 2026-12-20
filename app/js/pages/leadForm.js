@@ -1,6 +1,7 @@
 import { get, post, put, qs } from '../api.js';
 import { store, can, meta } from '../store.js';
-import { esc, fmt, toast, busy, modal, debounce, colorFor, statusChip, skeleton, $, $$ } from '../ui.js';
+import { esc, fmt, toast, busy, modal, debounce, colorFor, statusChip, skeleton, icon, $, $$ } from '../ui.js';
+import { PHOTO_KINDS, uploadPhotos, maxUploadMb } from '../upload.js';
 
 const SECTIONS = [['shirt', 'Shirt'], ['bottom', 'Bottom'], ['dupatta', 'Dupatta'], ['other', 'Other']];
 const PIECES = [['shirt', 'Shirt / Kameez'], ['bottom', 'Bottom'], ['dupatta', 'Dupatta'], ['contrast', 'Contrast']];
@@ -82,7 +83,17 @@ export async function render(ctx) {
         <div class="fld"><label>Other colour notes</label><input class="inp" name="c_other_desc" value="${esc((L.colors || []).find(x => x.piece === 'other')?.description)}"></div>
       </div>
 
-      <div data-pane="design" class="hidden"><div class="fgrid">
+      <div data-pane="design" class="hidden">
+        <div class="final-box" style="margin-bottom:16px">
+          <div class="eyebrow">Finalised by the customer</div>
+          <div class="final-grid">${['design', 'fabric'].map(k => {
+            const have = (L.attachments || []).filter(a => a.kind === k).length;
+            return `<div class="final-col"><h4>${PHOTO_KINDS[k].label} photos ${have ? `<small>${have} already saved</small>` : ''}</h4>
+              <div class="gallery sm" id="pick-${k}"><label class="gadd">${icon('upload')}<span>Add ${k} photo</span><input type="file" accept="image/*,application/pdf" multiple hidden data-pick="${k}"></label></div>
+              <span class="hint">${PHOTO_KINDS[k].hint}. Uploaded when you save · up to ${maxUploadMb()} MB each</span></div>`;
+          }).join('')}</div>
+        </div>
+        <div class="fgrid">
         ${DESIGN.map(([k, l]) => `<div class="fld"><label>${l}</label><textarea class="inp" name="d_${k}" rows="3">${esc(L.design?.[k])}</textarea></div>`).join('')}
       </div></div>
     </section>
@@ -146,6 +157,28 @@ export async function render(ctx) {
   drawCustomer();
 
   // ---------------- tabs ----------------
+  // photos the customer finalised: picked here, uploaded after the lead is saved
+  const pending = { design: [], fabric: [] };
+  const drawPicks = (k) => {
+    const box = $('#pick-' + k);
+    $$('.gimg', box).forEach(g => { URL.revokeObjectURL(g.dataset.url); g.remove(); });
+    pending[k].forEach((f, i) => {
+      const url = f.type.startsWith('image/') ? URL.createObjectURL(f) : '';
+      const g = Object.assign(document.createElement('div'), { className: 'gimg' });
+      g.dataset.url = url;
+      g.innerHTML = `${url ? `<img src="${url}" alt="">` : `<div style="display:flex;align-items:center;justify-content:center;height:100%" class="hint">${esc(f.name)}</div>`}
+        <span class="chip kchip ${PHOTO_KINDS[k].chip}">New</span><button type="button" class="del" title="Remove">✕</button>`;
+      $('.del', g).onclick = () => { pending[k].splice(i, 1); drawPicks(k); };
+      box.insertBefore(g, box.lastElementChild);
+    });
+  };
+  $$('[data-pick]', form).forEach(inp => inp.onchange = () => {
+    const k = inp.dataset.pick;
+    pending[k].push(...[...inp.files].filter(f => f.type.startsWith('image/') || f.type === 'application/pdf'));
+    inp.value = '';
+    drawPicks(k);
+  });
+
   $$('#ftabs .tab').forEach(t => t.onclick = () => {
     $$('#ftabs .tab').forEach(x => x.classList.toggle('on', x === t));
     $$('[data-pane]', form).forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t.dataset.tab));
@@ -301,7 +334,13 @@ export async function render(ctx) {
     const btn = form.querySelector('button[type=submit]');
     try {
       const saved = await busy(btn, () => id ? put('/leads/' + id, body) : post('/leads', body));
-      toast(id ? 'Saved' : `Lead ${saved.lead_no} created ✦`);
+      const waiting = pending.design.length + pending.fabric.length;
+      let up = 0;
+      if (waiting) {
+        btn.disabled = true; btn.textContent = 'Uploading photos…';
+        for (const k of ['design', 'fabric']) up += await uploadPhotos(saved.id, pending[k], k);
+      }
+      toast((id ? 'Saved' : `Lead ${saved.lead_no} created ✦`) + (waiting ? ` · ${up} of ${waiting} photo${waiting === 1 ? '' : 's'} uploaded` : ''));
       ctx.changed();
       ctx.go('#/leads/' + saved.id);
     } catch (err) {

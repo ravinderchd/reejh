@@ -297,6 +297,7 @@ CREATE TABLE lead_attachments (
   mime          VARCHAR(80)  NULL,
   size_bytes    INT UNSIGNED NULL,
   caption       VARCHAR(255) NULL,
+  kind          VARCHAR(20)  NOT NULL DEFAULT 'reference',   -- design (finalised design) / fabric (finalised fabric) / reference
   uploaded_by   INT UNSIGNED NULL,
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_la_lead (lead_id),

@@ -101,7 +101,7 @@ final class LeadController
         $l['materials'] = Db::all('SELECT lm.*, m.name AS material_name, m.color AS material_color, m.kind AS material_kind
                                      FROM lead_materials lm LEFT JOIN materials m ON m.id = lm.material_id
                                     WHERE lm.lead_id = ? ORDER BY lm.id', [$id]);
-        $l['attachments'] = Db::all('SELECT id, original_name, mime, size_bytes, caption, created_at FROM lead_attachments WHERE lead_id = ? ORDER BY id DESC', [$id]);
+        $l['attachments'] = Db::all("SELECT id, original_name, mime, size_bytes, caption, kind, created_at FROM lead_attachments WHERE lead_id = ? ORDER BY CASE kind WHEN 'design' THEN 1 WHEN 'fabric' THEN 2 ELSE 3 END, id DESC", [$id]);
         $l['history'] = Db::all('SELECT a.action, a.summary, a.created_at, u.name AS user_name
                                    FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
                                   WHERE a.entity = ? AND a.entity_id = ? ORDER BY a.id DESC LIMIT 60', ['lead', $id]);

@@ -39,6 +39,7 @@ return [
     ['POST',   '/leads/{id}/materials/{mid}/{action}', [LeadController::class, 'materialAction']],
     ['POST',   '/leads/{id}/attachments',         [AttachmentController::class, 'upload']],
     ['GET',    '/attachments/{id}',               [AttachmentController::class, 'show']],
+    ['PUT',    '/attachments/{id}',               [AttachmentController::class, 'update']],
     ['DELETE', '/attachments/{id}',               [AttachmentController::class, 'delete']],
 
     // fabric & lace
