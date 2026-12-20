@@ -19,8 +19,25 @@ final class HealthController
             'driver' => Db::pg() ? 'pgsql' : 'mysql',
             'pdo_driver_loaded' => extension_loaded(Db::pg() ? 'pdo_pgsql' : 'pdo_mysql'),
         ];
+        // non-secret shape of the connection settings, to spot typos
+        $out['connection'] = [
+            'port' => (string) Env::get('DB_PORT', ''),
+            'host_kind' => match (true) {
+                str_starts_with($host, 'postgres') => 'WRONG: DB_HOST holds a whole connection string; use only the host name',
+                str_ends_with($host, '.pooler.supabase.com') => 'supabase pooler',
+                str_ends_with($host, '.supabase.co') => 'WRONG: supabase direct host (IPv6 only); use the Session pooler host',
+                default => 'other',
+            },
+            'host_ipv4' => $host !== '' && !filter_var($host, FILTER_VALIDATE_IP) ? gethostbyname($host) !== $host : null,
+            'user_has_project_ref' => str_contains((string) Env::get('DB_USER', ''), '.'),
+            'db_name_is_postgres' => Env::get('DB_NAME', '') === 'postgres',
+        ];
+        $t0 = microtime(true);
         try {
+            Db::pdo();
+            $out['ms_connect'] = (int) round((microtime(true) - $t0) * 1000);
             $tables = (int) Db::val('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ' . (Db::pg() ? 'current_schema()' : 'DATABASE()'));
+            $out['ms_query'] = (int) round((microtime(true) - $t0) * 1000) - $out['ms_connect'];
             $out['db'] = 'connected';
             $out['tables'] = $tables;
             $out['users'] = $tables ? (int) Db::val('SELECT COUNT(*) FROM users') : 0;
@@ -38,7 +55,11 @@ final class HealthController
                 };
             }
             $out['db'] = 'error';
+            $out['ms_until_error'] = (int) round((microtime(true) - $t0) * 1000);
             $out['error_code'] = $code;
+            // the driver message without any secret, e.g. "FATAL: Tenant or user not found"
+            $secrets = array_filter([(string) Env::get('DB_PASS', ''), (string) Env::get('DB_USER', ''), $host]);
+            $out['error_text'] = mb_substr(str_replace($secrets, '<hidden>', preg_replace('/^SQLSTATE\[[^\]]*\]\s*(\[\d+\])?\s*/', '', $e->getMessage())), 0, 200);
             $out['problem'] = match (true) {
                 in_array($code, ['2002', '2003', '2006'], true) => 'Cannot reach the database server: allow remote MySQL connections from any host (%) and open the port',
                 $code === '1045' => 'Database server reached, but the username or password (DB_USER / DB_PASS) is wrong, or this user may not connect from outside',

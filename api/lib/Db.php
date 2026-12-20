@@ -29,10 +29,14 @@ final class Db
             if (self::pg()) {
                 // Emulated prepares: works through connection poolers (Supabase Supavisor / PgBouncer)
                 $opts[PDO::ATTR_EMULATE_PREPARES] = true;
-                $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s;sslmode=%s',
-                    Env::get('DB_HOST', '127.0.0.1'), Env::get('DB_PORT', '5432'), Env::get('DB_NAME', 'postgres'), Env::get('DB_SSLMODE', 'require'));
+                $opts[PDO::ATTR_TIMEOUT] = 5;
+                $host = (string) Env::get('DB_HOST', '127.0.0.1');
+                // Serverless hosts (Vercel) have no IPv6 route: connect to the IPv4 address, keep the name for TLS
+                $ip = filter_var($host, FILTER_VALIDATE_IP) ? '' : gethostbyname($host);
+                $dsn = sprintf('pgsql:host=%s;%sport=%s;dbname=%s;sslmode=%s;connect_timeout=5',
+                    $host, $ip && $ip !== $host ? "hostaddr=$ip;" : '', Env::get('DB_PORT', '5432'), Env::get('DB_NAME', 'postgres'), Env::get('DB_SSLMODE', 'require'));
                 self::$pdo = new PDO($dsn, Env::get('DB_USER', 'postgres'), Env::get('DB_PASS', ''), $opts);
-                self::$pdo->exec("SET TIME ZONE 'Asia/Kolkata'");
+                self::$pdo->exec("SET TIME ZONE 'Asia/Kolkata'; SET statement_timeout = 10000");
             } else {
                 $opts[PDO::ATTR_EMULATE_PREPARES] = false;
                 $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
