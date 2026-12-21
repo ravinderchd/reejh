@@ -205,9 +205,11 @@ CREATE TABLE leads (
                                     NOT NULL DEFAULT 'enquiry',
   current_stage_id     TINYINT UNSIGNED NULL,
   assigned_to          INT UNSIGNED NULL,            -- manager
-  total_amount         DECIMAL(10,2) NULL,           -- optional (open question)
+  total_amount         DECIMAL(10,2) NULL,           -- price agreed with the customer (owner only)
   notes                TEXT         NULL,
   copied_from_lead_id  INT UNSIGNED NULL,            -- "reuse as new lead"
+  closed_at            DATETIME     NULL,            -- owner closed the lead after the final payment
+  closed_by            INT UNSIGNED NULL,
   created_by           INT UNSIGNED NULL,
   updated_by           INT UNSIGNED NULL,
   created_at           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -304,19 +306,21 @@ CREATE TABLE lead_attachments (
   CONSTRAINT fk_la_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Optional: advance / balance tracking (open question #4 — can stay unused)
+-- Payments received on an order: advance, part and final (owner only)
 DROP TABLE IF EXISTS lead_payments;
 CREATE TABLE lead_payments (
   id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   lead_id    INT UNSIGNED  NOT NULL,
   amount     DECIMAL(10,2) NOT NULL,
+  kind       VARCHAR(10)   NOT NULL DEFAULT 'part',   -- advance / part / final
   paid_on    DATE          NOT NULL,
-  method     ENUM('cash','upi','card','bank','other') NOT NULL DEFAULT 'cash',
+  method     VARCHAR(10)   NOT NULL DEFAULT 'cash',   -- cash / online (upi, card, bank, other kept for old rows)
   reference  VARCHAR(100)  NULL,
   note       VARCHAR(255)  NULL,
   user_id    INT UNSIGNED  NULL,
   created_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_lp_lead (lead_id),
+  KEY idx_lp_paid (paid_on),
   CONSTRAINT fk_lp_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 

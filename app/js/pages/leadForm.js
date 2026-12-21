@@ -57,7 +57,11 @@ export async function render(ctx) {
           <div class="fld"><label>Order status</label><div class="inp status-box" id="stbox"></div></div>
           <div class="fld"><label>Location / shipping city</label><input class="inp" name="shipping_city" value="${esc(L.shipping_city ?? customer?.city ?? '')}"></div>
           <div class="fld"><label>Assigned to</label><select class="inp" name="assigned_to"><option value="">—</option>${m.assignees.map(u => `<option value="${u.id}" ${+L.assigned_to === +u.id || (!id && +u.id === +store.user.id && store.user.role === 'manager') ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
-          ${can('leads.view_amount') ? `<div class="fld"><label>Order amount (₹)</label><input class="inp" type="number" step="0.01" min="0" name="total_amount" value="${esc(L.total_amount ?? '')}"></div>` : ''}
+          ${can('leads.view_amount') ? `<div class="fld"><label>Order amount (₹)</label><input class="inp" type="number" step="0.01" min="0" name="total_amount" value="${esc(L.total_amount ?? '')}"></div>
+          <div class="fld"><label>Advance paid (₹)</label><input class="inp" type="number" step="0.01" min="0" name="advance" value="${+L.advance ? esc(L.advance) : ''}" ${L.closed_at ? 'disabled' : ''} placeholder="0"></div>
+          <div class="fld"><label>Advance paid by</label><div class="seg pay-seg" id="advm">${[['cash', 'Cash'], ['online', 'Online']].map(([k, l]) => `<button type="button" data-m="${k}" class="${(L.advance_method || 'cash') === k ? 'on' : ''}" ${L.closed_at ? 'disabled' : ''}>${l}</button>`).join('')}</div>
+            <input type="hidden" name="advance_method" value="${esc(L.advance_method || 'cash')}"></div>
+          <div class="fld"><label>Balance to collect</label><div class="inp status-box" id="balbox"></div></div>` : ''}
           <div class="fld wide"><label>Order description</label><textarea class="inp" name="description" rows="3">${esc(L.description)}</textarea></div>
           <div class="fld wide"><label>Notes</label><textarea class="inp" name="notes" rows="2">${esc(L.notes)}</textarea></div>
         </div>
@@ -270,6 +274,22 @@ export async function render(ctx) {
     $("#stbox").innerHTML = `${statusChip(st)} <span class="hint" title="${hint}">${hint}</span>`;
   };
   form.order_date.addEventListener('input', drawStatus);
+  // advance / balance (owner)
+  if (form.advance) {
+    const others = (+L.paid || 0) - (+L.advance || 0);   // part payments recorded on the lead page
+    const drawBal = () => {
+      const total = form.total_amount.value === '' ? null : +form.total_amount.value;
+      const bal = total === null ? null : Math.round((total - others - (+form.advance.value || 0)) * 100) / 100;
+      $('#balbox').innerHTML = total === null ? '<span class="hint">Enter the order amount</span>'
+        : bal > 0 ? `<b>${fmt.money(bal)}</b>${others ? ` <span class="hint">· ${fmt.money(others)} paid later</span>` : ''}`
+        : bal === 0 ? '<span class="chip green">Fully paid</span>' : `<span class="chip red">${fmt.money(-bal)} more than the amount</span>`;
+    };
+    form.total_amount.addEventListener('input', drawBal);
+    form.advance.addEventListener('input', drawBal);
+    $$('#advm button').forEach(b => b.onclick = () => { $$('#advm button').forEach(x => x.classList.toggle('on', x === b)); form.advance_method.value = b.dataset.m; });
+    if (L.closed_at) $('#balbox').insertAdjacentHTML('afterend', '<p class="hint">Payments are closed for this lead</p>');
+    drawBal();
+  }
   form.order_date.addEventListener('change', drawStatus);
   drawStatus();
 
@@ -326,6 +346,7 @@ export async function render(ctx) {
       design: Object.fromEntries(DESIGN.map(([k]) => [k, v[`d_${k}`]])),
     };
     if ('total_amount' in v) body.total_amount = v.total_amount;
+    if ('advance' in v && !L.closed_at) { body.advance = v.advance; body.advance_method = v.advance_method; }
     if (customer?.id) body.customer_id = customer.id;
     else if (!id) {
       if (!v.nc_name && !v.nc_phone) { toast('Please choose a customer or add a new one', 'err'); $('#csearch')?.focus(); return; }

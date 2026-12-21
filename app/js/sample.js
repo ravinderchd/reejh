@@ -198,6 +198,7 @@ export async function runSample(mode, env) {
         package_items: o.pkg, enquiry_date: day(o.enq), order_date: o.ord === null ? null : day(o.ord), delivery_date: o.del === null ? null : day(o.del),
         shipping_city: c.city, description: o.desc, notes: TAG + ' — safe to delete', measurements: M(o.meas || {}), colors: o.colors || [], design: o.design || {},
         ...(o.amount ? { total_amount: o.amount } : {}),
+        ...(o.adv ? { advance: o.adv[0], advance_method: o.adv[1] } : {}),
       });
       if (L) leads.push(L);
       return L;
@@ -206,7 +207,7 @@ export async function runSample(mode, env) {
 
     // 1 · delivered lehenga
     let L1 = await lead(1, { name: 'Aanya Sharma', city: 'Chandigarh' }, {
-      cat: 'Lehenga', pkg: 'Lehenga + Choli + Dupatta', enq: -40, ord: -36, del: -4, amount: 38500,
+      cat: 'Lehenga', pkg: 'Lehenga + Choli + Dupatta', enq: -40, ord: -36, del: -4, amount: 38500, adv: [15000, 'online'],
       desc: 'Bridal lehenga for sangeet, heavy gota work on the border, can-can attached.',
       meas: { ...shirt(15, 34, 28, 38, 14), bottom_type: 'Heavy', bottom_length: 42, flair: 120, bottom_attachment: 'Nala', bottom_lace: 'yes', dupatta_length: 96, dupatta_lace: 'yes' },
       colors: [{ piece: 'shirt', color_name: 'Maroon', color_code: '#6B1028' }, { piece: 'bottom', color_name: 'Maroon', color_code: '#6B1028' }, { piece: 'dupatta', color_name: 'Rose Gold', description: 'Net, light' }],
@@ -218,6 +219,7 @@ export async function runSample(mode, env) {
       await api('POST', `/leads/${L1.id}/materials`, { material_id: items.lining?.id, qty: 5, purpose: 'lining', piece: 'bottom', action: 'use' });
       L1 = await doStages(L1, 7, { 1: day(-35), 2: day(-30), 3: day(-20), 4: day(-14), 5: day(-9), 6: day(-7), 7: day(-6) });
       L1 = await api('PUT', `/leads/${L1.id}/status`, { status: 'delivered' }) || L1;
+      L1 = await api('POST', `/leads/${L1.id}/payments`, { amount: 23500, method: 'cash', kind: 'final', paid_on: day(-4), note: 'Paid at delivery', close: true }) || L1;
       await upload(L1.id, 'design', 'Approved on WhatsApp', sketch('#6B1028', '#8E1838', 'lehenga'), 'aanya-design.png');
       await upload(L1.id, 'fabric', 'Raw silk maroon + gold gota', swatch('#6B1028', '#C9A24B', 'border'), 'aanya-fabric.png');
       await upload(L1.id, 'lace', 'Gota patti gold border', lace('#C9A24B', '#FFF1B8'), 'aanya-lace.png');
@@ -227,7 +229,7 @@ export async function runSample(mode, env) {
 
     // 2 · anarkali at stitching
     let L2 = await lead(2, { name: 'Simran Kaur', city: 'Ludhiana' }, {
-      cat: 'Anarkali Suit', pkg: 'Anarkali + Churidar + Dupatta', enq: -18, ord: -15, del: 6, amount: 16500,
+      cat: 'Anarkali Suit', pkg: 'Anarkali + Churidar + Dupatta', enq: -18, ord: -15, del: 6, amount: 16500, adv: [5000, 'cash'],
       desc: 'Floor-length anarkali for a cousin\'s wedding.',
       meas: { ...shirt(52, 36, 30, 40, 14.5), ghera: 160, bottom_type: 'Straight', bottom_length: 39, bottom_attachment: 'Elastic', dupatta_length: 90 },
       colors: [{ piece: 'shirt', color_name: 'Rani Pink', color_code: '#214' }, { piece: 'bottom', color_name: 'Rani Pink' }, { piece: 'dupatta', color_name: 'Baby Pink', description: 'Chiffon' }],
@@ -238,6 +240,7 @@ export async function runSample(mode, env) {
       await api('POST', `/leads/${L2.id}/materials`, { material_id: items.pearl?.id, qty: 5, purpose: 'lace', piece: 'dupatta', action: 'reserve' });
       L2 = await doStages(L2, 4, { 1: day(-14), 2: day(-11), 3: day(-6), 4: day(-2) });
       const st = L2.stages[4]; if (st) L2 = await api('PUT', `/leads/${L2.id}/stages/${st.stage_id}`, { status: 'in_progress', note: 'With Raju master' }) || L2;
+      await api('POST', `/leads/${L2.id}/payments`, { amount: 3000, method: 'online', kind: 'part', paid_on: day(-5), reference: 'UPI 4417' });
       await upload(L2.id, 'design', 'Final sketch', sketch('#C2185B', '#C2185B', 'lehenga'), 'simran-design.png');
       await upload(L2.id, 'lace', 'Pearl lace ivory', lace('#F6EFE2', '#FFFFFF', 'pearl'), 'simran-lace.png');
       await upload(L2.id, 'fabric', 'Georgette rani pink', swatch('#C2185B', '#E8D5A0', 'weave'), 'simran-fabric.png');
@@ -245,7 +248,7 @@ export async function runSample(mode, env) {
 
     // 3 · sharara, dye in progress, due in 3 days (alert)
     let L3 = await lead(3, { name: 'Meher Gill', city: 'Mohali' }, {
-      cat: 'Sharara Suit', pkg: 'Short kurti + Sharara + Dupatta', enq: -12, ord: -10, del: 3, amount: 12800,
+      cat: 'Sharara Suit', pkg: 'Short kurti + Sharara + Dupatta', enq: -12, ord: -10, del: 3, amount: 12800, adv: [4000, 'online'],
       meas: { ...shirt(30, 33, 27, 37, 13.5), bottom_type: 'Sharara', bottom_length: 40, flair: 90, bottom_attachment: 'Nala' },
       colors: [{ piece: 'shirt', color_name: 'Emerald', color_code: '#0F6B4F' }, { piece: 'bottom', color_name: 'Emerald' }, { piece: 'dupatta', color_name: 'Mint', description: 'Dyed to match lace' }],
       design: { neck_design: 'V neck with piping', lace_details: 'Mint cutwork lace on sharara hem' },
@@ -262,7 +265,7 @@ export async function runSample(mode, env) {
 
     // 4 · co-ord set just confirmed, fabric selection pending
     const L4 = await lead(4, { name: 'Riya Malhotra', city: 'New Delhi' }, {
-      cat: 'Co-ord Set', pkg: 'Top + Pants', enq: -4, ord: -2, del: 14, amount: 7200,
+      cat: 'Co-ord Set', pkg: 'Top + Pants', enq: -4, ord: -2, del: 14, amount: 7200, adv: [2000, 'cash'],
       meas: { ...shirt(26, 32, 26, 36, 13.5), bottom_type: 'Pant Palazzo', bottom_length: 38, bottom_attachment: 'Elastic' },
       colors: [{ piece: 'shirt', color_name: 'Ivory' }, { piece: 'bottom', color_name: 'Ivory' }],
       design: { outfit_description: 'Relaxed co-ord with straight pants', embroidery_details: 'Thread work on cuffs' },
@@ -274,7 +277,7 @@ export async function runSample(mode, env) {
 
     // 5 · garara overdue at final check
     let L5 = await lead(5, { name: 'Navreet Sandhu', city: 'Patiala' }, {
-      cat: 'Garara Suit', pkg: 'Kurti + Garara + Dupatta', enq: -30, ord: -27, del: -2, amount: 14900,
+      cat: 'Garara Suit', pkg: 'Kurti + Garara + Dupatta', enq: -30, ord: -27, del: -2, amount: 14900, adv: [5000, 'cash'],
       meas: { ...shirt(34, 35, 29, 39, 14), bottom_type: 'Garara', garara_frills: 3, bottom_length: 41, bottom_attachment: 'Nala' },
       colors: [{ piece: 'shirt', color_name: 'Mustard' }, { piece: 'bottom', color_name: 'Mustard' }, { piece: 'dupatta', color_name: 'Maroon' }],
       design: { neck_design: 'Boat neck', sleeve_design: '3/4 with latkan', lace_details: 'Maroon piping all over' },
@@ -297,7 +300,7 @@ export async function runSample(mode, env) {
 
     // 7 · kids lehenga
     const L7 = await lead(7, { name: 'Harleen Kaur (for Gurnoor)', city: 'Chandigarh' }, {
-      kids: true, cat: 'Lehenga', pkg: 'Lehenga + Choli + Dupatta', enq: -6, ord: -5, del: 10, amount: 5400,
+      kids: true, cat: 'Lehenga', pkg: 'Lehenga + Choli + Dupatta', enq: -6, ord: -5, del: 10, amount: 5400, adv: [2000, 'online'],
       meas: { shirt_length: 11, chest: 22, kamar: 20, bottom_length: 24, bottom_attachment: 'Elastic' },
       colors: [{ piece: 'shirt', color_name: 'Peach' }, { piece: 'bottom', color_name: 'Peach' }],
       design: { outfit_description: 'Age 5 — soft lining, no heavy work near the neck' },
@@ -330,6 +333,11 @@ export async function runSample(mode, env) {
     const lv = async (L) => L && api('GET', '/leads/' + L.id);
     const a1 = await lv(L1), a2 = await lv(L2), a5 = await lv(L5), a8 = await lv(L8);
     check('delivered order', a1?.status === 'delivered', a1 && `${a1.lead_no}, shipped with ${a1.stages.find(s => +s.has_tracking)?.tracking_no}`);
+    check('advance + final payment closed the lead', a1?.closed_at && +a1.balance === 0 && +a1.advance === 15000, a1 && `price ₹${+a1.total_amount} · advance ₹${+a1.advance} · received ₹${+a1.paid} · balance ₹${+a1.balance}`);
+    check('part payment leaves a balance', a2 && +a2.paid === 8000 && +a2.balance === 8500, a2 && `received ₹${+a2.paid} · balance ₹${+a2.balance}`);
+    const fin = await api('GET', '/finance?from=' + day(-60) + '&to=' + day(0));
+    const finSum = fin ? fin.payments.filter(p => leads.some(l => +l.id === +p.lead_id)).reduce((a, p) => a + +p.amount, 0) : 0;
+    check('earnings summary adds them up', finSum === 59500, `₹${finSum} received from sample orders`);
     check('final design, fabric and lace photos saved with their type', ['design', 'fabric', 'lace'].every(k => a1?.attachments.filter(a => a.kind === k).length === 1), a1 && a1.attachments.map(a => a.kind).join(', '));
     if (a1?.attachments[0]) {
       const r = await raw('/attachments/' + a1.attachments[0].id, true);

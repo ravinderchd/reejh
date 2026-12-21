@@ -25,6 +25,8 @@ export async function render(ctx) {
     ctx.title(L.lead_no, 'Leads / ' + L.lead_no);
     const closed = ['cancelled', 'delivered'].includes(L.status);
     const cur = L.stages.find(s => !['done', 'skipped'].includes(s.status));
+    const lastDone = [...L.stages].reverse().find(s => ['done', 'skipped'].includes(s.status));
+    const canUndo = can('leads.undo_stage') && L.can.update && !L.deleted_at;
     const stitched = L.stages.find(s => /stitch/i.test(s.code || s.name));
     const finishedDue = L.can.update && !L.deleted_at && L.status !== 'cancelled' && (['shipped', 'delivered'].includes(L.status) || (stitched && ['done', 'skipped'].includes(stitched.status)));
     const hasFinished = L.attachments.some(a => a.kind === 'finished');
@@ -39,7 +41,7 @@ export async function render(ctx) {
           <span><a href="tel:${esc(L.customer_phone)}">${esc(fmt.phone(L.customer_phone))}</a>${L.customer_city ? ' · ' + esc(L.customer_city) : ''}
           · ${L.collection === 'kids' ? 'Kids' : 'Adult'} · ${esc(L.category)}${L.custom_type ? ' · <i>' + esc(L.custom_type) + '</i>' : ''}</span></div>
         <div><div class="eyebrow">Delivery</div>${deliveryChip(L.delivery_date, L.status, L.days_to_delivery === null ? null : +L.days_to_delivery)}</div>
-        <div><div class="eyebrow">Status</div>${statusChip(L.status)}</div>
+        <div><div class="eyebrow">Status</div>${statusChip(L.status)}${L.closed_at ? ' <span class="chip green" title="Closed after the final payment">Closed ✓</span>' : ''}</div>
         <div class="r">
           ${L.can.reuse && !L.deleted_at ? `<button class="btn ghost sm" data-reuse>${icon('reuse')} Reuse</button>` : ''}
           ${L.can.print ? `<a class="btn ghost sm" href="#/print/lead/${L.id}">${icon('print')} Print</a>` : ''}
@@ -56,17 +58,22 @@ export async function render(ctx) {
         <div class="st ${s.status === 'done' ? 'done' : s.status === 'skipped' ? 'skipped' : ''} ${cur && +cur.stage_id === +s.stage_id && !closed ? 'now' : ''} ${s.status === 'in_progress' ? 'prog' : ''}" data-stage="${s.stage_id}">
           <div class="c">${s.status === 'done' ? '✓' : s.status === 'skipped' ? '–' : i + 1}</div>${esc(s.name)}
           <small>${s.status === 'done' ? fmt.short(s.completed_at) : s.status === 'in_progress' ? 'in progress' : s.status === 'skipped' ? 'skipped' : ''}${s.tracking_no ? '<br>' + esc(s.tracking_no) : ''}</small></div>`).join('')}
+        ${'payments' in L ? `<div class="st pay ${L.closed_at ? 'done' : ''} ${!L.closed_at && !cur && L.status !== 'cancelled' ? 'now' : ''}" data-paystep title="Payment">
+          <div class="c">${L.closed_at ? '✓' : '₹'}</div>Payment
+          <small>${L.closed_at ? 'closed' : L.balance > 0 ? fmt.money(L.balance) + ' due' : L.total_amount != null && +L.paid ? 'paid' : ''}</small></div>` : ''}
       </div>
       ${L.can.update && !closed && !L.deleted_at ? `<div style="text-align:center;margin-top:10px" class="row" >
         <span class="spacer"></span>
         ${cur ? `<button class="btn gold" data-next="${cur.stage_id}">Mark “${esc(cur.name)}” done ✓</button>` : ''}
         ${!cur && L.status === 'shipped' ? `<button class="btn gold" data-delivered>Mark delivered ✓</button>` : ''}
+        ${canUndo && lastDone ? `<button class="btn ghost" data-undo="${lastDone.stage_id}" title="Clicked by mistake? Take this stage back">↶ Undo “${esc(lastDone.name)}”</button>` : ''}
         ${L.status === 'enquiry' ? `<button class="btn ghost" data-confirm>Confirm order</button>` : ''}
         ${finishedDue ? `<label class="btn ghost" data-finup>${icon('upload')} ${hasFinished ? 'Add another finished look' : 'Upload finished look'}<input type="file" accept="image/*" multiple hidden></label>` : ''}
         <span class="spacer"></span></div>` : ''}
       ${L.status === 'cancelled' && L.can.update ? `<div style="text-align:center;margin-top:10px"><button class="btn ghost" data-reopen>Reopen order</button></div>` : ''}
       ${closed && finishedDue ? `<div style="text-align:center;margin-top:10px"><label class="btn ghost" data-finup>${icon('upload')} ${hasFinished ? 'Add another finished look' : 'Upload finished look'}<input type="file" accept="image/*" multiple hidden></label></div>` : ''}
     </section>
+    ${payPanel()}
 
     <section class="panel">
       <div class="tabs" id="vtabs">
@@ -83,6 +90,88 @@ export async function render(ctx) {
   };
 
   const refresh = (next, msg) => { L = next; if (msg) toast(msg); ctx.changed(); draw(); };
+
+  // ---------------------------------------------------------------- payment (owner)
+  const PAY_KIND = { advance: ['Advance', 'gold'], part: ['Part payment', ''], final: ['Final payment', 'green'] };
+  const payBy = (m) => (m === 'cash' ? 'Cash' : m === 'online' ? 'Online' : 'Online · ' + ({ upi: 'UPI', card: 'Card', bank: 'Bank' }[m] || m));
+  const payPanel = () => {
+    if (!('payments' in L)) return '';
+    const total = L.total_amount == null ? null : +L.total_amount;
+    const bal = L.balance == null ? null : +L.balance;
+    const editable = !L.deleted_at && !L.closed_at && L.status !== 'cancelled';
+    return `<section class="panel pay-panel" id="paypanel">
+      <h3>₹ Payment <small>${L.closed_at ? `closed on ${fmt.date(L.closed_at)}${L.closed_by_name ? ' · ' + esc(L.closed_by_name) : ''}` : 'visible to the owner only'}</small></h3>
+      <div class="pay-sum">
+        <div><span>Price</span><b>${fmt.money(total)}</b></div>
+        <div><span>Advance</span><b>${fmt.money(+L.advance || 0)}</b></div>
+        <div><span>Received</span><b>${fmt.money(+L.paid || 0)}</b></div>
+        <div class="bal ${bal > 0 ? 'due' : bal === null ? '' : 'ok'}"><span>Balance</span><b>${bal === null ? '—' : bal > 0 ? fmt.money(bal) : bal === 0 ? 'Paid ✓' : fmt.money(bal)}</b></div>
+      </div>
+      ${total === null ? `<p class="hint" style="margin:-4px 0 10px">Add the order amount (Edit → Order) to see the balance.</p>` : ''}
+      ${L.payments.length ? `<div class="tbl-wrap"><table class="pay-tbl"><thead><tr><th>Date</th><th>Type</th><th>Paid by</th><th>Note</th><th class="num">Amount</th>${editable ? '<th></th>' : ''}</tr></thead><tbody>
+        ${L.payments.map(p => `<tr><td class="nowrap">${fmt.date(p.paid_on)}</td><td><span class="chip ${PAY_KIND[p.kind]?.[1] || ''}">${PAY_KIND[p.kind]?.[0] || esc(p.kind)}</span></td>
+          <td>${payBy(p.method)}${p.reference ? `<span class="sub-line">${esc(p.reference)}</span>` : ''}</td><td>${esc(p.note || '')}</td>
+          <td class="num"><b>${fmt.money(p.amount)}</b></td>${editable ? `<td style="text-align:right"><button class="btn plain sm" data-paydel="${p.id}" title="Remove this payment">✕</button></td>` : ''}</tr>`).join('')}
+      </tbody></table></div>` : '<p class="muted">No payment recorded yet.</p>'}
+      <div class="row" style="margin-top:12px">
+        <span class="spacer"></span>
+        ${editable ? `<button class="btn ${bal > 0 ? 'gold' : 'ghost'}" data-payadd>＋ ${bal > 0 ? 'Add final / part payment' : 'Add payment'}</button>
+          <button class="btn ${bal !== null && bal <= 0 ? 'gold' : 'ghost'}" data-payclose>Close lead ✓</button>` : ''}
+        ${L.closed_at && !L.deleted_at ? `<button class="btn ghost" data-payopen>Reopen payments</button>` : ''}
+      </div>
+    </section>`;
+  };
+
+  const addPayment = () => {
+    const bal = L.balance == null ? null : +L.balance;
+    const md = modal({
+      title: 'Payment received · ' + L.lead_no,
+      body: `<form class="form" id="payf">
+        <div class="pay-sum sm"><div><span>Price</span><b>${fmt.money(L.total_amount)}</b></div><div><span>Received</span><b>${fmt.money(+L.paid || 0)}</b></div>
+          <div class="bal ${bal > 0 ? 'due' : 'ok'}"><span>Balance</span><b>${bal === null ? '—' : fmt.money(bal)}</b></div></div>
+        <div class="fgrid">
+          <div class="fld"><label>Amount received (₹) <span class="req">*</span></label><input class="inp" type="number" step="0.01" min="0" name="amount" inputmode="decimal" value="${bal > 0 ? bal : ''}"></div>
+          <div class="fld"><label>Date</label><input class="inp" type="date" name="paid_on" value="${fmt.today()}" max="${fmt.today()}"></div>
+          <div class="fld"><label>Paid by</label><div class="seg pay-seg" id="paym"><button type="button" data-m="cash" class="on">Cash</button><button type="button" data-m="online">Online</button></div></div>
+          <div class="fld"><label>Reference <small class="muted">(UPI / txn no., optional)</small></label><input class="inp" name="reference" maxlength="100"></div>
+        </div>
+        <div class="fld"><label>Note</label><input class="inp" name="note" maxlength="255" placeholder="optional"></div>
+        <p class="hint" id="payafter"></p>
+        <label class="check"><input type="checkbox" name="close"> Final payment — close this lead${L.status !== 'delivered' ? ' and mark it delivered' : ''}</label>
+        ${!['shipped', 'delivered'].includes(L.status) ? '<p class="hint">The order is still in production — leave this unticked to keep working on it.</p>' : ''}
+      </form>`,
+      foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Save payment</button>`,
+      onMount: (el, close) => {
+        const f = $('#payf', el);
+        let method = 'cash';
+        $$('#paym button', el).forEach(b => b.onclick = () => { method = b.dataset.m; $$('#paym button', el).forEach(x => x.classList.toggle('on', x === b)); });
+        const upd = () => {
+          const a = +f.amount.value || 0;
+          if (bal === null) { $('#payafter', el).textContent = ''; return; }
+          const left = Math.round((bal - a) * 100) / 100;
+          $('#payafter', el).innerHTML = a ? (left > 0 ? `Balance after this: <b>${fmt.money(left)}</b>` : left === 0 ? '<b style="color:var(--sage)">This clears the balance ✓</b>' : `<b style="color:var(--red)">${fmt.money(-left)} more than the balance</b>`) : '';
+          // only offer to close automatically once the outfit has gone out; a customer paying in full early keeps the order open
+          f.close.checked = a > 0 && left <= 0 && ['shipped', 'delivered'].includes(L.status);
+        };
+        f.amount.addEventListener('input', upd); upd();
+        $('[data-save]', el).onclick = async (e) => {
+          const v = Object.fromEntries(new FormData(f));
+          const a = +v.amount || 0;
+          const closing = f.close.checked;
+          const body = { amount: v.amount, paid_on: v.paid_on, method, reference: v.reference, note: v.note, close: closing,
+            kind: bal !== null && a >= bal ? 'final' : closing ? 'final' : 'part' };
+          try { const next = await busy(e.currentTarget, () => post(`/leads/${L.id}/payments`, body)); close(); refresh(next, closing ? `Payment saved · ${L.lead_no} closed ✦` : 'Payment saved ✦'); } catch { /* shown */ }
+        };
+      },
+    });
+  };
+
+  const closeLead = async (btn) => {
+    const bal = L.balance == null ? 0 : +L.balance;
+    const msg = `Close ${L.lead_no}? Received ${fmt.money(+L.paid || 0)}${bal > 0 ? ` — ${fmt.money(bal)} is still unpaid and will be left as not collected` : ' — fully paid'}.${L.status !== 'delivered' ? ' The order will also be marked delivered.' : ''}`;
+    if (!(await confirmBox(msg, { ok: 'Close lead', danger: bal > 0 }))) return;
+    try { refresh(await busy(btn, () => post(`/leads/${L.id}/close`, { closed: true })), `${L.lead_no} closed ✦`); } catch { /* shown */ }
+  };
 
   // ---------------------------------------------------------------- tab bodies
   const drawTab = () => {
@@ -101,6 +190,7 @@ export async function render(ctx) {
         ${kv('Shipping city', esc(L.shipping_city))}
         ${kv('Assigned to', esc(L.assigned_name))}
         ${'total_amount' in L ? kv('Order amount', fmt.money(L.total_amount)) : ''}
+        ${'payments' in L ? kv('Advance', +L.advance ? `${fmt.money(L.advance)} · ${L.advance_method === 'online' ? 'Online' : 'Cash'}` : '') + kv('Received so far', fmt.money(L.paid)) + kv('Balance', L.balance == null ? '' : +L.balance > 0 ? `<span style="color:var(--red)">${fmt.money(L.balance)}</span>` : 'Paid ✓') : ''}
         ${kv('Created', `${fmt.dt(L.created_at)}${L.created_by_name ? ' · ' + esc(L.created_by_name) : ''}`)}
       </div>
       ${L.description ? `<div style="margin-top:16px"><div class="eyebrow" style="margin-bottom:6px">Order description</div><div class="spec">${esc(L.description)}</div></div>` : ''}
@@ -326,10 +416,12 @@ export async function render(ctx) {
     const s = L.stages.find(x => +x.stage_id === +stageId);
     if (!L.can.update || L.deleted_at || ['cancelled', 'delivered'].includes(L.status)) return;
     if (quickDone && !s.has_tracking) return saveStage(stageId, { status: 'done' }, $(`[data-next="${stageId}"]`));
+    const isClosed = ['done', 'skipped'].includes(s.status);
     const md = modal({
       title: s.name,
       body: `<form class="form" id="stf">
         <div class="fld"><span class="lb">Status</span><div class="seg" id="stseg">${[['pending', 'Pending'], ['in_progress', 'In progress'], ['done', 'Done'], ['skipped', 'Skip']]
+          .filter(([v]) => !isClosed || can('leads.undo_stage') || ['done', 'skipped'].includes(v))
           .map(([v, l]) => `<button type="button" data-v="${v}" class="${(quickDone ? 'done' : s.status) === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         <div class="fgrid">
           <div class="fld"><label>Date</label><input class="inp" type="date" name="date" value="${s.completed_at ? s.completed_at.slice(0, 10) : fmt.today()}" max="${fmt.today()}"></div>
@@ -339,9 +431,10 @@ export async function render(ctx) {
         <div class="fld"><label>Note</label><textarea class="inp" name="note" rows="2">${esc(s.note)}</textarea></div>
         ${s.completed_at ? `<p class="hint">Last updated ${fmt.dt(s.updated_at)} by ${esc(s.updated_by_name || '—')}</p>` : ''}
       </form>`,
-      foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Save</button>`,
+      foot: `${isClosed && can('leads.undo_stage') && !quickDone ? '<button class="btn danger" data-undo-this style="margin-right:auto">↶ Undo this stage</button>' : ''}<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Save</button>`,
       onMount: (el, close) => {
         let status = quickDone ? 'done' : s.status;
+        $('[data-undo-this]', el)?.addEventListener('click', async (e) => { if (await undoStage(stageId, e.currentTarget)) close(); });
         $$('#stseg button', el).forEach(b => b.onclick = () => { status = b.dataset.v; $$('#stseg button', el).forEach(x => x.classList.toggle('on', x === b)); });
         $('[data-save]', el).onclick = async (e) => {
           const v = Object.fromEntries(new FormData($('#stf', el)));
@@ -349,6 +442,16 @@ export async function render(ctx) {
         };
       },
     });
+  };
+  const undoStage = async (stageId, btn) => {
+    const s = L.stages.find(x => +x.stage_id === +stageId);
+    const later = L.stages.filter(x => +x.sort > +s.sort && ['done', 'skipped'].includes(x.status));
+    const stockStage = s.code === meta.setting('reserve_converts_at', 'fabric_selection') && L.materials.some(m => m.status === 'used');
+    const msg = `Undo “${s.name}”? It goes back to not done${s.completed_at ? ` (it was completed on ${fmt.date(s.completed_at)})` : ''}.`
+      + (later.length ? ` Later stages already done (${later.map(x => x.name).join(', ')}) stay as they are — undo them too if needed.` : '')
+      + (stockStage ? ' Fabric already marked “used” stays used — return it in the Fabric & Lace tab if it was not cut.' : '');
+    if (!(await confirmBox(msg, { ok: 'Undo stage', title: 'Undo stage' }))) return false;
+    try { refresh(await busy(btn, () => put(`/leads/${L.id}/stages/${stageId}`, { status: 'undo' })), `“${s.name}” undone ↶`); return true; } catch { return false; }
   };
   const saveStage = async (stageId, body, btn) => {
     try {
@@ -366,7 +469,20 @@ export async function render(ctx) {
 
   const bind = () => {
     $$('.st[data-stage]').forEach(s => s.onclick = () => stageModal(s.dataset.stage));
+    $('[data-paystep]')?.addEventListener('click', () => { const p = $('#paypanel'); p.scrollIntoView({ behavior: 'smooth', block: 'center' }); p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash'); });
+    $('[data-payadd]')?.addEventListener('click', addPayment);
+    $('[data-payclose]')?.addEventListener('click', e => closeLead(e.currentTarget));
+    $('[data-payopen]')?.addEventListener('click', async e => {
+      if (!(await confirmBox(`Reopen payments for ${L.lead_no}? You can then add or remove payments again.`, { ok: 'Reopen' }))) return;
+      try { refresh(await busy(e.currentTarget, () => post(`/leads/${L.id}/close`, { closed: false })), 'Payments reopened'); } catch { /* shown */ }
+    });
+    $$('[data-paydel]').forEach(b => b.onclick = async () => {
+      const p = L.payments.find(x => +x.id === +b.dataset.paydel);
+      if (!(await confirmBox(`Remove the ${fmt.money(p.amount)} payment of ${fmt.date(p.paid_on)}?`, { ok: 'Remove', danger: true }))) return;
+      try { refresh(await busy(b, () => del('/payments/' + p.id)), 'Payment removed'); } catch { /* shown */ }
+    });
     $('[data-next]')?.addEventListener('click', e => stageModal(e.currentTarget.dataset.next, true));
+    $('[data-undo]')?.addEventListener('click', e => undoStage(e.currentTarget.dataset.undo, e.currentTarget));
     const fin = $('[data-finup]');
     if (fin) { const inp = $('input', fin); inp.onchange = () => inp.files.length && doUpload([...inp.files], 'finished', fin); }
     $('[data-delivered]')?.addEventListener('click', e => setStatus('delivered', 'Marked delivered ✦', e.currentTarget));

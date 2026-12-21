@@ -20,6 +20,8 @@ INSERT INTO permissions (code, module, name, sort) VALUES
  ('leads.delete',      'leads',     'Delete / cancel leads (soft delete)',     14),
  ('leads.print',       'leads',     'Print / PDF lead sheet',                  15),
  ('leads.view_amount', 'leads',     'See order amount & payments',             16),
+ ('leads.undo_stage',  'leads',     'Undo a completed production stage',       18),
+ ('finance.view',      'finance',   'Payments & Finance summary',              17),
  ('customers.view',    'customers', 'View customers & order history',          20),
  ('customers.create',  'customers', 'Add customers',                           21),
  ('customers.update',  'customers', 'Edit customers',                          22),

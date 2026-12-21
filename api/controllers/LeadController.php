@@ -89,7 +89,8 @@ final class LeadController
                    LEFT JOIN leads src ON src.id = l.copied_from_lead_id
                        WHERE l.id = ?', [$id]) ?? Http::fail(404, 'Lead not found');
         if ($l['deleted_at'] && !Auth::can('records.restore')) Http::fail(404, 'Lead not found');
-        if (!Auth::can('leads.view_amount')) unset($l['total_amount']);
+        if (Auth::can('leads.view_amount')) $l = FinanceController::attach($l);
+        else unset($l['total_amount'], $l['closed_at'], $l['closed_by']);
 
         $l['stages'] = Db::all('SELECT ls.stage_id, s.code, s.name, s.sort, s.has_tracking, s.color, ls.status,
                                        ls.started_at, ls.completed_at, ls.tracking_no, ls.courier, ls.note, u.name AS updated_by_name, ls.updated_at
@@ -130,8 +131,9 @@ final class LeadController
             $row['created_by'] = $row['updated_by'] = Auth::id();
             $id = Db::insert('leads', $row);
             self::saveChildren($id, $b);
+            $adv = FinanceController::syncAdvance($id, $b);
             $no = Db::val('SELECT lead_no FROM leads WHERE id = ?', [$id]);
-            Audit::log('lead', $id, 'create', "Created lead $no");
+            Audit::log('lead', $id, 'create', "Created lead $no" . ($adv ? " · $adv received" : ''));
             return $id;
         });
         return self::get($id);
@@ -150,6 +152,7 @@ final class LeadController
             $row['updated_by'] = Auth::id();
             Db::update('leads', $row, 'id = ?', [$id]);
             $changed = self::saveChildren($id, $b);
+            if ($adv = FinanceController::syncAdvance($id, $b)) $changed[] = $adv;
             [$o, $n] = Audit::diff($old, $row);
             unset($o['updated_by'], $n['updated_by']);
             $parts = array_merge(array_map(static fn($k) => str_replace('_', ' ', $k), array_keys($n)), $changed);
@@ -236,13 +239,23 @@ final class LeadController
         Auth::need('leads.update');
         $b = Http::clean(Http::body());
         $status = (string) ($b['status'] ?? 'done');
-        if (!in_array($status, ['pending', 'in_progress', 'done', 'skipped'], true)) Http::fail(422, 'Unknown stage status');
+        if (!in_array($status, ['pending', 'in_progress', 'done', 'skipped', 'undo'], true)) Http::fail(422, 'Unknown stage status');
 
         Db::tx(static function () use ($id, $stageId, $status, $b) {
             $l = self::lockLead($id);
             if (in_array($l['status'], ['cancelled', 'delivered'], true)) Http::fail(409, 'This order is ' . $l['status'] . '. Reopen it first.');
             $st = Db::one('SELECT ls.*, s.name, s.code, s.has_tracking FROM lead_stages ls JOIN stages s ON s.id = ls.stage_id
                             WHERE ls.lead_id = ? AND ls.stage_id = ?', [$id, $stageId]) ?? Http::fail(404, 'Stage not found');
+
+            // Taking a completed / skipped stage back is an "undo" (owner by default)
+            $wasClosed = in_array($st['status'], ['done', 'skipped'], true);
+            if ($status === 'undo') {
+                if (!$wasClosed) Http::fail(409, "\"{$st['name']}\" is not completed, nothing to undo");
+                // marked done in one go → back to pending; worked on before → back to in progress
+                $status = (!$st['started_at'] || $st['started_at'] === $st['completed_at']) ? 'pending' : 'in_progress';
+            }
+            $undo = $wasClosed && in_array($status, ['pending', 'in_progress'], true);
+            if ($undo) Auth::need('leads.undo_stage');
 
             $when = isset($b['date']) ? Http::date($b['date'], 'date') . ' ' . date('H:i:s') : date('Y-m-d H:i:s');
             $row = ['status' => $status, 'note' => $b['note'] ?? $st['note'], 'updated_by' => Auth::id()];
@@ -261,7 +274,8 @@ final class LeadController
                 foreach (Db::all("SELECT * FROM lead_materials WHERE lead_id = ? AND status = 'reserved'", [$id]) as $lm) Stock::useLeadMaterial($lm);
             }
             self::recalc($id);
-            $label = ['pending' => 'reset', 'in_progress' => 'started', 'done' => 'completed', 'skipped' => 'skipped'][$status];
+            $label = $undo ? 'undone (back to ' . str_replace('_', ' ', $status) . ')'
+                : ['pending' => 'reset', 'in_progress' => 'started', 'done' => 'completed', 'skipped' => 'skipped'][$status];
             Audit::log('lead', $id, 'update', "Stage \"{$st['name']}\" $label" . (!empty($row['tracking_no']) && $status === 'done' ? " · tracking {$row['tracking_no']}" : ''));
         });
         return self::get($id);
