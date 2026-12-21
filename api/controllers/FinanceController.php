@@ -33,6 +33,23 @@ final class FinanceController
         return $l;
     }
 
+    /**
+     * Payment check before shipping / delivery: stops while money is still due.
+     * The Owner (sees amounts) may go ahead on purpose with allow_due; others are told to ask the Owner.
+     */
+    public static function guardDue(int $leadId, array $b, string $what): ?string
+    {
+        $total = Db::val('SELECT total_amount FROM leads WHERE id = ?', [$leadId]);
+        if ($total === null) return null;
+        $due = round((float) $total - (float) Db::val('SELECT COALESCE(SUM(amount),0) FROM lead_payments WHERE lead_id = ?', [$leadId]), 2);
+        if ($due <= 0) return null;
+        $owner = Auth::can('leads.view_amount');
+        if ($owner && !empty($b['allow_due'])) return " · ₹" . number_format($due, 2) . " still due";
+        if ($owner) Http::fail(409, "Payment is not clear: ₹" . number_format($due, 2) . " is still due. Collect it before you $what.",
+            ['code' => 'PAYMENT_DUE', 'due' => $due]);
+        Http::fail(409, "Payment for this order is not clear yet. Ask the Owner to record the payment before you $what.", ['code' => 'PAYMENT_DUE']);
+    }
+
     /** Advance typed on the lead form: one "advance" payment row, kept in step with the form. */
     public static function syncAdvance(int $leadId, array $b): ?string
     {

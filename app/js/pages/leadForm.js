@@ -57,11 +57,20 @@ export async function render(ctx) {
           <div class="fld"><label>Order status</label><div class="inp status-box" id="stbox"></div></div>
           <div class="fld"><label>Location / shipping city</label><input class="inp" name="shipping_city" value="${esc(L.shipping_city ?? customer?.city ?? '')}"></div>
           <div class="fld"><label>Assigned to</label><select class="inp" name="assigned_to"><option value="">—</option>${m.assignees.map(u => `<option value="${u.id}" ${+L.assigned_to === +u.id || (!id && +u.id === +store.user.id && store.user.role === 'manager') ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
-          ${can('leads.view_amount') ? `<div class="fld"><label>Order amount (₹)</label><input class="inp" type="number" step="0.01" min="0" name="total_amount" value="${esc(L.total_amount ?? '')}"></div>
-          <div class="fld"><label>Advance paid (₹)</label><input class="inp" type="number" step="0.01" min="0" name="advance" value="${+L.advance ? esc(L.advance) : ''}" ${L.closed_at ? 'disabled' : ''} placeholder="0"></div>
-          <div class="fld"><label>Advance paid by</label><div class="seg pay-seg" id="advm">${[['cash', 'Cash'], ['online', 'Online']].map(([k, l]) => `<button type="button" data-m="${k}" class="${(L.advance_method || 'cash') === k ? 'on' : ''}" ${L.closed_at ? 'disabled' : ''}>${l}</button>`).join('')}</div>
-            <input type="hidden" name="advance_method" value="${esc(L.advance_method || 'cash')}"></div>
-          <div class="fld"><label>Balance to collect</label><div class="inp status-box" id="balbox"></div></div>` : ''}
+        </div>
+        ${can('leads.view_amount') ? `<section class="paybox">
+          <h4 class="ghead">Payment <small>only the Owner sees this</small></h4>
+          <div class="paygrid">
+            <div class="fld"><label>Total price (₹)</label><input class="inp" type="number" step="0.01" min="0" name="total_amount" value="${esc(L.total_amount ?? '')}" placeholder="Full price of the order"></div>
+            <div class="fld"><label>Advance paid (₹)</label><input class="inp" type="number" step="0.01" min="0" name="advance" value="${+L.advance ? esc(L.advance) : ''}" ${L.closed_at ? 'disabled' : ''} placeholder="0"></div>
+            <div class="fld"><label>Advance paid by</label><div class="seg pay-seg" id="advm">${[['cash', 'Cash'], ['online', 'Online']].map(([k, l]) => `<button type="button" data-m="${k}" class="${(L.advance_method || 'cash') === k ? 'on' : ''}" ${L.closed_at ? 'disabled' : ''}>${l}</button>`).join('')}</div>
+              <input type="hidden" name="advance_method" value="${esc(L.advance_method || 'cash')}"></div>
+            <div class="baltile" id="balbox"></div>
+          </div>
+          <div class="paybar"><i id="paybar"></i></div>
+          <p class="hint" id="payhint"></p>
+        </section>` : ''}
+        <div class="fgrid">
           <div class="fld wide"><label>Order description</label><textarea class="inp" name="description" rows="3">${esc(L.description)}</textarea></div>
           <div class="fld wide"><label>Notes</label><textarea class="inp" name="notes" rows="2">${esc(L.notes)}</textarea></div>
         </div>
@@ -280,14 +289,21 @@ export async function render(ctx) {
     const drawBal = () => {
       const total = form.total_amount.value === '' ? null : +form.total_amount.value;
       const bal = total === null ? null : Math.round((total - others - (+form.advance.value || 0)) * 100) / 100;
-      $('#balbox').innerHTML = total === null ? '<span class="hint">Enter the order amount</span>'
-        : bal > 0 ? `<b>${fmt.money(bal)}</b>${others ? ` <span class="hint">· ${fmt.money(others)} paid later</span>` : ''}`
-        : bal === 0 ? '<span class="chip green">Fully paid</span>' : `<span class="chip red">${fmt.money(-bal)} more than the amount</span>`;
+      const paid = others + (+form.advance.value || 0);
+      const box = $('#balbox');
+      box.className = 'baltile ' + (total === null ? '' : bal > 0 ? 'due' : bal === 0 ? 'ok' : 'over');
+      box.innerHTML = '<span>Balance left</span>' + (total === null ? '<em>Enter the total price</em>'
+        : bal > 0 ? `<b>${fmt.money(bal)}</b>` : bal === 0 ? '<b>Paid ✓</b>' : `<b>${fmt.money(-bal)} extra</b>`);
+      $('#paybar').style.width = total ? Math.min(100, Math.round(paid / total * 100)) + '%' : '0';
+      $('#payhint').textContent = total === null ? 'Enter the total price to see what is left to collect.'
+        : bal < 0 ? 'Received is more than the total price — please check the amounts.'
+        : `Received ${fmt.money(paid)} of ${fmt.money(total)}${others ? ` (incl. ${fmt.money(others)} paid later)` : ''}.`
+          + (bal > 0 ? ' Shipping is held until the balance is cleared.' : ' Payment is clear for shipping.');
     };
     form.total_amount.addEventListener('input', drawBal);
     form.advance.addEventListener('input', drawBal);
     $$('#advm button').forEach(b => b.onclick = () => { $$('#advm button').forEach(x => x.classList.toggle('on', x === b)); form.advance_method.value = b.dataset.m; });
-    if (L.closed_at) $('#balbox').insertAdjacentHTML('afterend', '<p class="hint">Payments are closed for this lead</p>');
+    if (L.closed_at) $('#payhint').insertAdjacentHTML('afterend', '<p class="hint">Payments are closed for this lead</p>');
     drawBal();
   }
   form.order_date.addEventListener('change', drawStatus);

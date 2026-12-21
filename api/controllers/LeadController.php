@@ -215,7 +215,10 @@ final class LeadController
         $status = (string) (Http::body()['status'] ?? '');
         if (!in_array($status, ['enquiry', 'confirmed', 'delivered', 'cancelled', 'reopen'], true)) Http::fail(422, 'Unknown status');
         if ($status === 'cancelled') Auth::need('leads.delete');
-        Db::tx(static function () use ($id, $status) {
+        // payment check first (read-only, before the lead is locked)
+        $dueNote = ($status === 'delivered' && Db::val('SELECT status FROM leads WHERE id = ?', [$id]) !== 'delivered')
+            ? (FinanceController::guardDue($id, Http::body(), 'mark it delivered') ?? '') : '';
+        Db::tx(static function () use ($id, $status, $dueNote) {
             $l = self::lockLead($id);
             if ($status === 'cancelled') Stock::releaseAllForLead($id, "Lead {$l['lead_no']} cancelled");
             if ($status === 'reopen') {
@@ -224,7 +227,7 @@ final class LeadController
             } else {
                 Db::update('leads', ['status' => $status, 'updated_by' => Auth::id()], 'id = ?', [$id]);
             }
-            Audit::log('lead', $id, 'update', "Status changed to " . str_replace('_', ' ', $status === 'reopen' ? 'reopened' : $status),
+            Audit::log('lead', $id, 'update', "Status changed to " . str_replace('_', ' ', $status === 'reopen' ? 'reopened' : $status) . $dueNote,
                 ['status' => $l['status']], ['status' => $status]);
         });
         return self::get($id);
@@ -274,9 +277,13 @@ final class LeadController
                 foreach (Db::all("SELECT * FROM lead_materials WHERE lead_id = ? AND status = 'reserved'", [$id]) as $lm) Stock::useLeadMaterial($lm);
             }
             self::recalc($id);
+            $dueNote = '';
+            if ($l['status'] !== 'shipped' && Db::val('SELECT status FROM leads WHERE id = ?', [$id]) === 'shipped') {
+                $dueNote = FinanceController::guardDue($id, $b, 'ship it') ?? '';
+            }
             $label = $undo ? 'undone (back to ' . str_replace('_', ' ', $status) . ')'
                 : ['pending' => 'reset', 'in_progress' => 'started', 'done' => 'completed', 'skipped' => 'skipped'][$status];
-            Audit::log('lead', $id, 'update', "Stage \"{$st['name']}\" $label" . (!empty($row['tracking_no']) && $status === 'done' ? " · tracking {$row['tracking_no']}" : ''));
+            Audit::log('lead', $id, 'update', "Stage \"{$st['name']}\" $label" . (!empty($row['tracking_no']) && $status === 'done' ? " · tracking {$row['tracking_no']}" : '') . $dueNote);
         });
         return self::get($id);
     }

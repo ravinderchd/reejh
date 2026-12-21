@@ -217,9 +217,15 @@ export async function runSample(mode, env) {
       await api('POST', `/leads/${L1.id}/materials`, { material_id: items.rawsilk?.id, qty: 6, purpose: 'fabric', piece: 'shirt', action: 'use', description: 'Choli + lehenga' });
       await api('POST', `/leads/${L1.id}/materials`, { material_id: items.gota?.id, qty: 14, purpose: 'lace', piece: 'bottom', action: 'use' });
       await api('POST', `/leads/${L1.id}/materials`, { material_id: items.lining?.id, qty: 5, purpose: 'lining', piece: 'bottom', action: 'use' });
-      L1 = await doStages(L1, 7, { 1: day(-35), 2: day(-30), 3: day(-20), 4: day(-14), 5: day(-9), 6: day(-7), 7: day(-6) });
+      L1 = await doStages(L1, 6, { 1: day(-35), 2: day(-30), 3: day(-20), 4: day(-14), 5: day(-9), 6: day(-7) });
+      // shipping is held while the balance is unpaid
+      const ship = L1.stages[6], shipBody = { status: 'done', date: day(-6), tracking_no: 'DTDC' + (7740000 + L1.id), courier: 'DTDC' };
+      const held = ship && await api('PUT', `/leads/${L1.id}/stages/${ship.stage_id}`, shipBody, { expectFail: true });
+      if (ship && !held) okLine('shipping was held while ₹23,500 was still due (as it should be)');
+      L1 = await api('POST', `/leads/${L1.id}/payments`, { amount: 23500, method: 'cash', kind: 'final', paid_on: day(-6), note: 'Balance paid before dispatch' }) || L1;
+      if (ship) L1 = await api('PUT', `/leads/${L1.id}/stages/${ship.stage_id}`, shipBody) || L1;
       L1 = await api('PUT', `/leads/${L1.id}/status`, { status: 'delivered' }) || L1;
-      L1 = await api('POST', `/leads/${L1.id}/payments`, { amount: 23500, method: 'cash', kind: 'final', paid_on: day(-4), note: 'Paid at delivery', close: true }) || L1;
+      L1 = await api('POST', `/leads/${L1.id}/close`, { closed: true }) || L1;
       await upload(L1.id, 'design', 'Approved on WhatsApp', sketch('#6B1028', '#8E1838', 'lehenga'), 'aanya-design.png');
       await upload(L1.id, 'fabric', 'Raw silk maroon + gold gota', swatch('#6B1028', '#C9A24B', 'border'), 'aanya-fabric.png');
       await upload(L1.id, 'lace', 'Gota patti gold border', lace('#C9A24B', '#FFF1B8'), 'aanya-lace.png');

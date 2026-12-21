@@ -411,6 +411,26 @@ export async function render(ctx) {
     }
   };
 
+  // ---------------------------------------------------------------- payment check before shipping / delivery
+  // Owner: asked first (add payment / go ahead anyway). Others: the server refuses and says to ask the Owner.
+  const dueNow = () => (can('leads.view_amount') && L.balance != null && +L.balance > 0 ? +L.balance : 0);
+  const wouldShip = (stageId, status) => ['done', 'skipped'].includes(status) && !['shipped', 'delivered'].includes(L.status)
+    && L.stages.every(x => +x.stage_id === +stageId || ['done', 'skipped'].includes(x.status));
+  const payGate = async (what) => {
+    const due = dueNow();
+    if (!due) return {};
+    const md = modal({
+      title: 'Payment not clear',
+      body: `<div class="pay-sum sm"><div><span>Total price</span><b>${fmt.money(+L.total_amount)}</b></div><div><span>Received</span><b>${fmt.money(+L.paid || 0)}</b></div><div class="bal due"><span>Still due</span><b>${fmt.money(due)}</b></div></div>
+        <p style="font-size:14.5px">${esc(L.customer_name || 'The customer')} still has to pay <b>${fmt.money(due)}</b>. Record the payment before you ${what}, or go ahead if you have agreed to collect it later.</p>`,
+      foot: `<button class="btn plain" data-close>Cancel</button><button class="btn ghost" data-r="anyway">${what === 'ship it' ? 'Ship' : 'Deliver'} anyway</button><button class="btn" data-r="pay">Add payment</button>`,
+      onMount: (el, close) => $$('[data-r]', el).forEach(b => b.onclick = () => close(b.dataset.r)),
+    });
+    const r = await md.result;
+    if (r === 'pay') { addPayment(); return null; }
+    return r === 'anyway' ? { allow_due: true } : null;
+  };
+
   // ---------------------------------------------------------------- stage updates & actions
   const stageModal = (stageId, quickDone = false) => {
     const s = L.stages.find(x => +x.stage_id === +stageId);
@@ -428,6 +448,9 @@ export async function render(ctx) {
           ${+s.has_tracking ? `<div class="fld"><label>Tracking no. <span class="req">*</span></label><input class="inp" name="tracking_no" value="${esc(s.tracking_no)}"></div>
             <div class="fld"><label>Courier</label><input class="inp" name="courier" value="${esc(s.courier)}" placeholder="DTDC, Delhivery, By hand…"></div>` : ''}
         </div>
+        ${wouldShip(stageId, 'done') && can('leads.view_amount') && L.balance != null ? (dueNow()
+          ? `<div class="pay-check due">⚠ Payment not clear — <b>${fmt.money(dueNow())}</b> still due <button type="button" class="btn sm" data-gopay style="margin-left:auto">Add payment</button></div>`
+          : '<div class="pay-check ok">✓ Payment clear — ready to ship</div>') : ''}
         <div class="fld"><label>Note</label><textarea class="inp" name="note" rows="2">${esc(s.note)}</textarea></div>
         ${s.completed_at ? `<p class="hint">Last updated ${fmt.dt(s.updated_at)} by ${esc(s.updated_by_name || '—')}</p>` : ''}
       </form>`,
@@ -435,6 +458,7 @@ export async function render(ctx) {
       onMount: (el, close) => {
         let status = quickDone ? 'done' : s.status;
         $('[data-undo-this]', el)?.addEventListener('click', async (e) => { if (await undoStage(stageId, e.currentTarget)) close(); });
+        $('[data-gopay]', el)?.addEventListener('click', () => { close(); addPayment(); });
         $$('#stseg button', el).forEach(b => b.onclick = () => { status = b.dataset.v; $$('#stseg button', el).forEach(x => x.classList.toggle('on', x === b)); });
         $('[data-save]', el).onclick = async (e) => {
           const v = Object.fromEntries(new FormData($('#stf', el)));
@@ -454,6 +478,7 @@ export async function render(ctx) {
     try { refresh(await busy(btn, () => put(`/leads/${L.id}/stages/${stageId}`, { status: 'undo' })), `“${s.name}” undone ↶`); return true; } catch { return false; }
   };
   const saveStage = async (stageId, body, btn) => {
+    if (wouldShip(stageId, body.status)) { const ok = await payGate('ship it'); if (!ok) return false; body = { ...body, ...ok }; }
     try {
       const next = await busy(btn, () => put(`/leads/${L.id}/stages/${stageId}`, body));
       const s = L.stages.find(x => +x.stage_id === +stageId);
@@ -464,7 +489,9 @@ export async function render(ctx) {
   };
 
   const setStatus = async (status, msg, btn) => {
-    try { refresh(await busy(btn, () => put(`/leads/${L.id}/status`, { status })), msg); } catch { /* shown */ }
+    let extra = {};
+    if (status === 'delivered') { extra = await payGate('mark it delivered'); if (!extra) return; }
+    try { refresh(await busy(btn, () => put(`/leads/${L.id}/status`, { status, ...extra })), msg); } catch { /* shown */ }
   };
 
   const bind = () => {

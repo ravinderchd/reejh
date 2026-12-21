@@ -590,3 +590,21 @@ input.vc-on,textarea.vc-on{padding-right:66px!important}
 @media(max-width:760px){.fin-tbl .bar-col{display:none}}
 .ph .row{font-family:var(--sans);font-size:13px;font-weight:400;color:var(--ink)}
 .pay-sum b,.fin-stats .stat b{font-family:var(--sans);font-weight:600;letter-spacing:-.3px}
+
+/* Lead form — Payment box (Owner) */
+.paybox{border:1px solid var(--line);border-radius:16px;padding:4px 18px 14px;margin:18px 0;background:linear-gradient(135deg,#fff 0%,var(--cream) 100%)}
+.paybox .ghead{margin:12px 0 10px}
+.paybox+.fgrid{margin-top:4px}
+.paygrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.15fr);gap:14px;align-items:end}
+.baltile{border:1px solid var(--line);border-radius:12px;padding:8px 14px;background:#fff;min-height:58px;display:flex;flex-direction:column;justify-content:center}
+.baltile span{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+.baltile b{font-family:var(--sans);font-size:22px;font-weight:600;color:var(--crimson);line-height:1.2}
+.baltile em{font-style:normal;font-size:13px;color:var(--muted)}
+.baltile.due{background:#fdf1f1;border-color:#f0c9c9}.baltile.due b{color:var(--red)}
+.baltile.ok{background:#f0f7f2;border-color:#cfe5d6}.baltile.ok b{color:var(--sage)}
+.baltile.over{background:#fff7e8;border-color:#f0dcb0}.baltile.over b{color:var(--amber)}
+.paybar{height:6px;border-radius:6px;background:var(--sand);margin:14px 0 6px;overflow:hidden}
+.paybar i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,var(--rose),var(--gold));transition:width .4s var(--ease)}
+.pay-check{border-radius:12px;padding:10px 14px;margin:4px 0 12px;font-size:13.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pay-check.due{background:#fdf1f1;color:var(--red)}.pay-check.ok{background:#f0f7f2;color:var(--sage)}
+@media (max-width:760px){.paygrid{grid-template-columns:1fr 1fr}.paybox{padding:2px 12px 12px}}
