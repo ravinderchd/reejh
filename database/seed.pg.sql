@@ -70,6 +70,8 @@ INSERT INTO settings ("key", "value", description) VALUES
  ('timezone',             'Asia/Kolkata',   'System time zone'),
  ('measurement_unit',     'in',             'Measurements are in inches'),
  ('delivery_alert_days',  '3',              'Alert when delivery is within N days'),
+ ('stage_alert_hours',    '24',             'Alert when an order has not moved to the next step for N hours'),
+ ('alert_emails',         '',               'Extra email addresses for step alerts (comma separated)'),
  ('default_min_qty_metre','5',              'Default low-stock level for metre items'),
  ('default_min_qty_piece','2',              'Default low-stock level for piece items'),
  ('allow_negative_stock', '0',              '1 = Owner may record usage beyond available stock'),

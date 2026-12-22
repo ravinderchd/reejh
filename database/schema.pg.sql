@@ -214,6 +214,7 @@ CREATE TABLE lead_stages (
   tracking_no  VARCHAR(100) NULL,
   courier      VARCHAR(80)  NULL,
   note         VARCHAR(500) NULL,
+  alert_sent_at TIMESTAMP(0) NULL,
   updated_by   INTEGER      NULL,
   updated_at   TIMESTAMP(0) NOT NULL DEFAULT LOCALTIMESTAMP(0),
   CONSTRAINT uq_lead_stage UNIQUE (lead_id, stage_id)

@@ -239,6 +239,7 @@ CREATE TABLE lead_stages (
   tracking_no  VARCHAR(100) NULL,                    -- Shipping
   courier      VARCHAR(80)  NULL,
   note         VARCHAR(500) NULL,
+  alert_sent_at DATETIME   NULL,                    -- step alert emailed (stuck for N hours)
   updated_by   INT UNSIGNED NULL,
   updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_lead_stage (lead_id, stage_id),

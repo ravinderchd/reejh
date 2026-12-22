@@ -41,7 +41,7 @@ export async function render(ctx) {
           <span><a href="tel:${esc(L.customer_phone)}">${esc(fmt.phone(L.customer_phone))}</a>${L.customer_city ? ' · ' + esc(L.customer_city) : ''}
           · ${L.collection === 'kids' ? 'Kids' : 'Adult'} · ${esc(L.category)}${L.custom_type ? ' · <i>' + esc(L.custom_type) + '</i>' : ''}</span></div>
         <div><div class="eyebrow">Delivery</div>${deliveryChip(L.delivery_date, L.status, L.days_to_delivery === null ? null : +L.days_to_delivery)}</div>
-        <div><div class="eyebrow">Status</div>${statusChip(L.status)}${L.closed_at ? ' <span class="chip green" title="Closed after the final payment">Closed ✓</span>' : ''}</div>
+        <div><div class="eyebrow">Status</div>${statusChip(L.status)}${L.closed_at ? ' <span class="chip green" title="Closed after the final payment">Closed ✓</span>' : ''}${waitingChip()}</div>
         <div class="r">
           ${L.can.reuse && !L.deleted_at ? `<button class="btn ghost sm" data-reuse>${icon('reuse')} Reuse</button>` : ''}
           ${L.can.print ? `<a class="btn ghost sm" href="#/print/lead/${L.id}">${icon('print')} Print</a>` : ''}
@@ -89,6 +89,17 @@ export async function render(ctx) {
     bind();
   };
 
+  // "stuck" marker: no step moved for N hours (same rule as the bell and the email)
+  const waitingChip = () => {
+    if (!['confirmed', 'in_production', 'ready'].includes(L.status) || L.deleted_at) return '';
+    const t = (s) => (s ? new Date(String(s).replace(' ', 'T')).getTime() : 0);
+    const moves = L.stages.filter(s => s.status !== 'pending').map(s => t(s.completed_at || s.started_at || s.updated_at));
+    const since = moves.length ? Math.max(...moves) : Math.max(t(L.created_at), t(L.order_date));
+    const h = Math.floor((Date.now() - since) / 3600000), lim = +meta.setting('stage_alert_hours', '24') || 24;
+    if (!since || h < lim) return '';
+    const cur = L.stages.find(s => !['done', 'skipped'].includes(s.status));
+    return ` <span class="chip red" title="No step has moved for ${lim}+ hours">⏱ ${cur ? esc(cur.name) + ' · ' : ''}waiting ${h < 48 ? h + ' h' : Math.floor(h / 24) + ' days'}</span>`;
+  };
   const refresh = (next, msg) => { L = next; if (msg) toast(msg); ctx.changed(); draw(); };
 
   // ---------------------------------------------------------------- payment (owner)

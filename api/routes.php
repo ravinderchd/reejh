@@ -16,6 +16,9 @@ return [
     ['GET',  '/meta',                  [MetaController::class, 'all']],
     ['GET',  '/search',                [SearchController::class, 'search']],
     ['GET',  '/dashboard',             [DashboardController::class, 'index']],
+    // step alerts: daily email (Vercel Cron, protected by CRON_SECRET) + test email from Settings
+    ['GET',  '/cron/alerts',           [AlertController::class, 'cron'], true],
+    ['POST', '/alerts/test',           [AlertController::class, 'test']],
 
     // customers
     ['GET',    '/customers',              [CustomerController::class, 'list']],

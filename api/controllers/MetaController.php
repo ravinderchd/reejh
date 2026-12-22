@@ -13,7 +13,7 @@ final class MetaController
 
         $settings = array_column(Db::all('SELECT `key`, `value` FROM settings'), 'value', 'key');
         $public = Http::pick($settings, ['business_name', 'business_phone', 'business_address', 'delivery_alert_days',
-            'measurement_unit', 'print_hide_phone', 'reserve_converts_at', 'default_min_qty_metre', 'default_min_qty_piece']);
+            'measurement_unit', 'print_hide_phone', 'reserve_converts_at', 'default_min_qty_metre', 'default_min_qty_piece', 'stage_alert_hours']);
 
         return [
             'collections' => Db::all('SELECT id, code, name FROM collections ORDER BY sort'),

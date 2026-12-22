@@ -39,6 +39,7 @@ New columns come as files in `database/migrations/` (one `.mysql.sql` and one `.
 - `2026-12-21-photo-finished` (PostgreSQL) — adds the "Finished look" photo type and the stock item photo columns. Complete on its own: safe to run even if the two above were skipped.
 - `2026-12-21-stock-photo` (MySQL) — adds the stock item photo columns.
 - `2026-12-21-payments` — Payments & Finance: advance / part / final payments (cash or online), closing a lead after the final payment, and two owner-only permissions (Payments & Finance page, undo a completed stage). Safe to run twice.
+- `2026-12-22-stage-alerts` — step alerts: an order that has not moved to the next step for 24 hours (changeable in Settings) shows in the bell and is emailed every morning. Safe to run twice (PostgreSQL).
 
 In Supabase, paste the `.pg.sql` file into the SQL editor and run it (each is safe to run twice).
 

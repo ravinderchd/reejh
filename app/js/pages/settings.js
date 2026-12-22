@@ -216,11 +216,19 @@ async function business(ctx, body) {
     <div class="eyebrow" style="margin-top:10px">Orders</div>
     <div class="fgrid">${inp('delivery_alert_days', 'Delivery alert (days before)', 'type="number" min="0" max="60"')}
       <div class="fld"><label>Hide phone on workshop copy</label><select class="inp" name="print_hide_phone"><option value="1" ${v.print_hide_phone === '1' ? 'selected' : ''}>Yes</option><option value="0" ${v.print_hide_phone === '1' ? '' : 'selected'}>No</option></select></div></div>
+    <div class="eyebrow" style="margin-top:10px">Step alerts</div>
+    <div class="fgrid">${inp('stage_alert_hours', 'Step alert after (hours)', 'type="number" min="1" max="720" placeholder="24"')}
+      <div class="fld" style="grid-column:span 2"><label>Also email alerts to</label><input class="inp" name="alert_emails" value="${esc(v.alert_emails)}" placeholder="name@example.com, another@example.com"></div>
+      <div class="fld wide"><label>Test the email</label><div class="row" style="gap:10px;flex-wrap:wrap"><input class="inp" id="testto" type="email" value="${esc(store.user.email || '')}" placeholder="Your email" style="flex:1;min-width:220px;max-width:420px"><button class="btn ghost" type="button" data-testmail style="white-space:nowrap">Send test email</button></div></div></div>
+    <p class="hint" style="margin:-4px 0 8px">Shown in the 🔔 bell for everyone. Emailed every morning at 9:00 to the Owner (email in Users &amp; Access) and the addresses above; staff get the orders assigned to them. Email needs RESEND_API_KEY and CRON_SECRET on Vercel.</p>
     <div class="eyebrow" style="margin-top:10px">Stock</div>
     <div class="fgrid">${inp('default_min_qty_metre', 'Low-stock alert (metres)', 'type="number" step="0.5" min="0"')}${inp('default_min_qty_piece', 'Low-stock alert (pieces)', 'type="number" min="0"')}
       <div class="fld"><label>Reserved stock used at stage</label><select class="inp" name="reserve_converts_at">${stages.map(s => `<option value="${s.code}" ${v.reserve_converts_at === s.code ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
       <div class="fld"><label>Allow stock below zero</label><select class="inp" name="allow_negative_stock"><option value="0" ${v.allow_negative_stock === '1' ? '' : 'selected'}>No (recommended)</option><option value="1" ${v.allow_negative_stock === '1' ? 'selected' : ''}>Yes, for people who can adjust stock</option></select></div></div>
     <div class="row" style="margin-top:8px"><span class="spacer"></span><button class="btn" type="button" data-save>Save settings</button></div></form>`;
+  $('[data-testmail]', body).onclick = async (e) => {
+    try { const r = await busy(e.currentTarget, () => post('/alerts/test', { to: $('#testto', body).value.trim() })); toast(`Test email sent to ${r.sent_to} ✦ (${r.stuck} order${r.stuck === 1 ? '' : 's'} waiting)`); } catch { /* shown */ }
+  };
   $('[data-save]', body).onclick = async (e) => {
     const data = Object.fromEntries(new FormData($('#sf', body)));
     try { await busy(e.currentTarget, () => put('/settings', data)); await refreshMeta(); window.__rcAlertDays = +store.meta.settings.delivery_alert_days || 3; toast('Settings saved ✦'); } catch { /* shown */ }

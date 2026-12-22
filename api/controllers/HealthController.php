@@ -16,6 +16,7 @@ final class HealthController
                 'DB_PASS' => (string) Env::get('DB_PASS', '') !== '',
                 'JWT_SECRET' => strlen((string) Env::get('JWT_SECRET', '')) >= 32,
             ],
+            'email_alerts' => ['RESEND_API_KEY' => Mailer::ready(), 'CRON_SECRET' => (string) Env::get('CRON_SECRET', '') !== ''],
             'driver' => Db::pg() ? 'pgsql' : 'mysql',
             'pdo_driver_loaded' => extension_loaded(Db::pg() ? 'pdo_pgsql' : 'pdo_mysql'),
         ];

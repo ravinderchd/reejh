@@ -299,6 +299,10 @@ export async function refreshCounts() {
   try {
     const d = await get('/dashboard');
     const alerts = [];
+    for (const l of d.stuck || []) {
+      const h = +l.hours, wait = h < 48 ? `${h} hours` : `${Math.floor(h / 24)} days`;
+      alerts.push({ href: `#/leads/${l.id}`, html: `<span class="chip red" title="Not moved for ${d.stuck_hours}+ hours">⏱</span><span style="flex:1">${esc(l.lead_no)} · ${esc(l.customer_name)}<span class="sub-line">Waiting in <b>${esc(l.stage_name || '')}</b> for ${wait}${l.assigned_name ? ' · ' + esc(l.assigned_name) : ''}</span></span>` });
+    }
     for (const l of d.upcoming) {
       const days = +l.days_to_delivery;
       if (days > d.alert_days) continue;

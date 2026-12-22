@@ -34,7 +34,10 @@ final class DashboardController
         $recent = Db::all("SELECT id, lead_no, customer_name, category, status, stage_name, created_at
                              FROM v_leads ORDER BY id DESC LIMIT 6");
 
-        $out = ['counts' => $counts, 'pipeline' => $pipeline, 'upcoming' => $upcoming, 'recent' => $recent, 'alert_days' => $days];
+        $stuck = AlertController::stuck(30);
+        $counts['stuck'] = count($stuck);
+        $out = ['counts' => $counts, 'pipeline' => $pipeline, 'upcoming' => $upcoming, 'recent' => $recent, 'alert_days' => $days,
+                'stuck' => array_map(static fn($r) => array_diff_key($r, ['alert_sent_at' => 1]), $stuck), 'stuck_hours' => AlertController::hours()];
 
         if (Auth::can('stock.view')) {
             $out['low_stock'] = Db::all('SELECT id, kind, name, color, unit, available_stock, free_stock, min_qty
