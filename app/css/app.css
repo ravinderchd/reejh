@@ -454,7 +454,12 @@ tr.rv{animation-name:slideIn;animation-duration:.5s}
 }
 /* phone */
 @media (max-width:760px){
-  .sidebar{position:fixed;left:0;top:0;bottom:0;width:272px;transform:translateX(-105%);box-shadow:none}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;width:272px;transform:translateX(-105%);box-shadow:none;
+    height:100vh;height:100dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+    padding-top:calc(16px + env(safe-area-inset-top,0px));
+    /* room below the Owner / sign-out row so it can scroll clear of the phone browser's floating toolbar */
+    padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .side-foot{margin-top:18px}
   body.drawer .sidebar{box-shadow:20px 0 40px rgba(0,0,0,.3)}
   body.drawer .sidebar{transform:none}
   body.drawer .scrim{opacity:1;pointer-events:auto}
