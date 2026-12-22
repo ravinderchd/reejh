@@ -17,13 +17,13 @@ export async function render(ctx) {
 
     ctx.view.innerHTML = `
     <section class="band">
-      <div class="row" style="gap:18px;position:relative">
+      <div class="row cust-head" style="gap:18px;position:relative">
         <div class="avatar" style="width:64px;height:64px;font-size:30px">${esc(c.name[0]?.toUpperCase() || '?')}</div>
-        <div style="flex:1;min-width:0"><div class="eyebrow">Customer</div><h1 style="font-size:36px">${esc(c.name)}</h1>
+        <div class="cust-name" style="flex:1;min-width:0"><div class="eyebrow">Customer</div><h1 style="font-size:36px">${esc(c.name)}</h1>
           <div class="sub"><a href="tel:${esc(c.phone)}" style="color:#fff">${icon('phone', 'ic')} ${esc(fmt.phone(c.phone))}</a>
             · <a href="https://wa.me/91${esc(c.phone)}" target="_blank" rel="noopener" style="color:#fff">WhatsApp</a>
             ${c.alt_phone ? ' · ' + esc(fmt.phone(c.alt_phone)) : ''}${c.city ? ' · ' + esc(c.city) : ''}${c.email ? ' · ' + esc(c.email) : ''}</div></div>
-        <div class="row">
+        <div class="row cust-acts">
           ${can('leads.create') ? `<a class="pill solid" href="#/leads/new?customer=${c.id}"><span class="lbl">New lead</span><span class="dot">＋</span></a>` : ''}
           ${can('customers.update') ? `<button class="pill" style="background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.5)" data-edit><span class="lbl">Edit</span><span class="dot">✎</span></button>` : ''}
         </div>

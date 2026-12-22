@@ -638,3 +638,15 @@ input.vc-on,textarea.vc-on{padding-right:66px!important}
 .fin-stats .stat.due b{color:var(--red)}
 .dash-fin .fin-stats{margin:4px 0 10px}
 @media (max-width:760px){.fin-tabs{width:100%;margin:0 0 6px}.fin-tabs a{flex:1;text-align:center}}
+
+/* Customer page header on phones: name + contact on top, buttons on their own row */
+.cust-head .sub a{white-space:nowrap}
+@media (max-width:760px){
+  .cust-head{flex-wrap:wrap;align-items:flex-start;gap:14px!important}
+  .cust-head .avatar{width:48px!important;height:48px!important;font-size:22px!important}
+  .cust-head .cust-name{flex:1 1 calc(100% - 62px)}
+  .cust-head .cust-name h1{font-size:28px!important;overflow-wrap:anywhere}
+  .cust-head .sub{line-height:1.7}
+  .cust-acts{flex:1 1 100%;gap:10px}
+  .cust-acts .pill{flex:1;justify-content:center}
+}
