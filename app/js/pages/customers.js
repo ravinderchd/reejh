@@ -37,9 +37,12 @@ export function customerModal(ctx, c = null, onSaved) {
     body: `<form class="form" id="cf"><div class="fgrid">${F.map(([k, l, req, type]) => `<div class="fld"><label>${l}${req ? ' <span class="req">*</span>' : ''}</label>
         <input class="inp" name="${k}" ${type ? `type="${type}" inputmode="${type}"` : ''} value="${esc(c?.[k] ?? '')}"></div>`).join('')}</div>
       <div class="fld"><label>Address</label><textarea class="inp" name="address" rows="2">${esc(c?.address ?? '')}</textarea></div>
-      <div class="fld"><label>Notes</label><textarea class="inp" name="notes" rows="2">${esc(c?.notes ?? '')}</textarea></div></form>`,
+      <div class="fld"><label>Notes</label><textarea class="inp" name="notes" rows="2">${esc(c?.notes ?? '')}</textarea></div>
+      ${c?.leads?.length ? `<div class="cust-orders"><span class="lb">Measurements, colours &amp; design are saved on each order — edit them there</span>
+        ${c.leads.map(l => `<a class="cust-order" href="#/leads/${l.id}/edit" data-close-go><b>${esc(l.lead_no)}</b><span>${esc(l.category || '')}${l.status ? ' · ' + esc(String(l.status).replace('_', ' ')) : ''}</span><em>Edit all details ✎</em></a>`).join('')}</div>` : ''}</form>`,
     foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Save</button>`,
     onMount: (el, close) => {
+      $$('[data-close-go]', el).forEach(a => a.addEventListener('click', () => close()));
       $('[data-save]', el).onclick = async (e) => {
         const body = Object.fromEntries(new FormData($('#cf', el)));
         try {

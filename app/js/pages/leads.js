@@ -11,6 +11,8 @@ export async function render(ctx) {
   const m = store.meta;
   const f = Object.fromEntries(['status', 'collection', 'delivery', 'stage', 'category', 'assigned', 'q', 'sort', 'page'].map(k => [k, ctx.query.get(k) || '']));
   if (!f.status) f.status = 'open';
+  const money = can('leads.view_amount');
+  const chips = [...STATUSES, ...(money ? [['due', 'Payment due'], ['closed', 'Closed ✓']] : [])];
 
   const setQ = (patch) => {
     const n = { ...f, ...patch };
@@ -26,7 +28,7 @@ export async function render(ctx) {
         <button class="btn ghost sm" data-export>Export</button>
         ${can('leads.create') ? '<a class="btn sm" href="#/leads/new">＋ New lead</a>' : ''}
       </span></div>
-    <div class="filters" style="margin-bottom:10px">${STATUSES.map(([v, l]) => `<button class="fchip ${f.status === v ? 'on' : ''}" data-status="${v}">${l}</button>`).join('')}</div>
+    <div class="filters status-chips" style="margin-bottom:10px">${chips.map(([v, l]) => `<button class="fchip ${f.status === v ? 'on' : ''} ${v === 'due' || v === 'closed' ? 'owner' : ''}" data-status="${v}">${l} <small class="fcount" data-n="${v}"></small></button>`).join('')}</div>
     <div class="filters" style="margin-bottom:14px">
       <div class="seg">${[['', 'All'], ['adult', 'Adult'], ['kids', 'Kids']].map(([v, l]) => `<button class="${f.collection === v ? 'on' : ''}" data-coll="${v}">${l}</button>`).join('')}</div>
       <select class="inp" style="width:auto" data-f="delivery">${DELIVERY.map(([v, l]) => `<option value="${v}" ${f.delivery === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -49,6 +51,10 @@ export async function render(ctx) {
   const d = await get('/leads' + qs(params));
   if (!ctx.alive()) return;
   $('#lcount').textContent = `${d.total} found`;
+  for (const [k, n] of Object.entries(d.counts || {})) { const el = $(`[data-n="${k}"]`, ctx.view); if (el) el.textContent = n; }
+  const bal = (l) => l.balance == null ? '<span class="muted">—</span>'
+    : +l.balance > 0 ? `<b style="color:var(--red)">${fmt.money(l.balance)}</b>${l.closed_at ? ' <span class="chip">closed</span>' : ''}`
+    : '<span class="chip green">Paid ✓</span>';
   const lt = $('#lt');
 
   if (!d.rows.length) {
@@ -56,14 +62,15 @@ export async function render(ctx) {
     return;
   }
   lt.innerHTML = `<div class="tbl-wrap"><table>
-    <thead><tr><th>LS no.</th><th>Customer</th><th>Category</th><th>Delivery</th><th>Stage</th><th class="hide-m">Status</th><th class="hide-m">Assigned</th></tr></thead>
+    <thead><tr><th>LS no.</th><th>Customer</th><th>Category</th><th>Delivery</th><th>Stage</th><th class="hide-m">Status</th>${money ? '<th class="num">Balance</th>' : ''}<th class="hide-m">Assigned</th></tr></thead>
     <tbody>${d.rows.map(l => `<tr class="click" data-href="#/leads/${l.id}">
       <td class="ls">${esc(l.lead_no)}</td>
       <td>${esc(l.customer_name)}${l.collection === 'kids' ? ' <span class="chip">Kids</span>' : ''}<span class="sub-line">${esc(fmt.phone(l.customer_phone))}${l.customer_city ? ' · ' + esc(l.customer_city) : ''}</span></td>
       <td>${esc(l.category)}${l.custom_type ? ` · <i>${esc(l.custom_type)}</i>` : ''}</td>
       <td>${deliveryChip(l.delivery_date, l.status, l.days_to_delivery === null ? null : +l.days_to_delivery)}</td>
       <td class="nowrap">${stageDots(l.stage_sort, m.stages.length, l.status)}${['shipped', 'delivered'].includes(l.status) ? 'Done' : esc(l.stage_name || '')}</td>
-      <td class="hide-m">${statusChip(l.status)}</td>
+      <td class="hide-m">${statusChip(l.status)}${l.closed_at ? ' <span class="chip green" title="Payments closed">Closed ✓</span>' : ''}</td>
+      ${money ? `<td class="num nowrap">${bal(l)}</td>` : ''}
       <td class="hide-m">${esc(l.assigned_name || '—')}</td></tr>`).join('')}</tbody></table></div>
     ${pager(d.page, d.per, d.total, (p) => setQ({ page: p }))}`;
   stagger(lt, 'tbody tr');
@@ -73,9 +80,10 @@ export async function render(ctx) {
     try {
       const all = await get('/leads' + qs({ ...params, per: 200, page: 1 }));
       downloadCsv(`leads-${fmt.today()}.csv`, [
-        ['LS no', 'Customer', 'Phone', 'City', 'Collection', 'Category', 'Type', 'Order date', 'Delivery', 'Stage', 'Status', 'Assigned'],
+        ['LS no', 'Customer', 'Phone', 'City', 'Collection', 'Category', 'Type', 'Order date', 'Delivery', 'Stage', 'Status', 'Assigned', ...(money ? ['Price', 'Paid', 'Balance', 'Closed'] : [])],
         ...all.rows.map(l => [l.lead_no, l.customer_name, l.customer_phone, l.customer_city, l.collection, l.category, l.custom_type,
-          l.order_date, l.delivery_date, l.stage_name, l.status, l.assigned_name]),
+          l.order_date, l.delivery_date, l.stage_name, l.status, l.assigned_name,
+          ...(money ? [l.total_amount ?? '', l.paid ?? '', l.balance ?? '', l.closed_at ? 'yes' : ''] : [])]),
       ]);
     } catch (e) { toastErr(e); }
   };

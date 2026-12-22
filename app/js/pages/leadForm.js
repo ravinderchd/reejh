@@ -39,7 +39,7 @@ export async function render(ctx) {
     </section>
 
     <section class="panel">
-      <div class="tabs" id="ftabs">
+      <div class="tabs jump-tabs" id="ftabs">
         <span class="tab on" data-tab="order">Order</span><span class="tab" data-tab="meas">Measurements</span>
         <span class="tab" data-tab="colors">Colours</span><span class="tab" data-tab="design">Design</span></div>
 
@@ -76,14 +76,16 @@ export async function render(ctx) {
         </div>
       </div>
 
-      <div data-pane="meas" class="hidden">
+      <div data-pane="meas" class="lf-sec">
+        <h3 class="lf-h">Measurements</h3>
         <div class="row" style="justify-content:space-between;margin-bottom:12px">
           <div class="filters" id="msec">${SECTIONS.map(([k, l], i) => `<button type="button" class="fchip ${i ? '' : 'on'}" data-sec="${k}">${l}</button>`).join('')}</div>
           <span class="hint">All measurements in inches</span></div>
         <div id="mpanes"></div>
       </div>
 
-      <div data-pane="colors" class="hidden form">
+      <div data-pane="colors" class="form lf-sec">
+        <h3 class="lf-h">Colours</h3>
         ${PIECES.map(([k, l]) => {
           const c = (L.colors || []).find(x => x.piece === k) || {};
           return `<div class="color-row">
@@ -96,7 +98,8 @@ export async function render(ctx) {
         <div class="fld"><label>Other colour notes</label><input class="inp" name="c_other_desc" value="${esc((L.colors || []).find(x => x.piece === 'other')?.description)}"></div>
       </div>
 
-      <div data-pane="design" class="hidden">
+      <div data-pane="design" class="lf-sec">
+        <h3 class="lf-h">Design</h3>
         <div class="final-box" style="margin-bottom:16px">
           <div class="eyebrow">Finalised by the customer</div>
           <div class="final-grid">${['design', 'fabric', 'lace'].map(k => {
@@ -192,10 +195,24 @@ export async function render(ctx) {
     drawPicks(k);
   });
 
+  // all sections are on the page; the tab row jumps to one and follows the scroll
+  const tabsEl = $('#ftabs');
+  const offset = () => (document.querySelector('.topbar')?.offsetHeight || 0) + tabsEl.offsetHeight;
+  const markTab = (k) => $$('#ftabs .tab').forEach(x => x.classList.toggle('on', x.dataset.tab === k));
   $$('#ftabs .tab').forEach(t => t.onclick = () => {
-    $$('#ftabs .tab').forEach(x => x.classList.toggle('on', x === t));
-    $$('[data-pane]', form).forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t.dataset.tab));
+    const pane = $('[data-pane="' + t.dataset.tab + '"]', form);
+    const top = pane.getBoundingClientRect().top + scrollY - offset() - (t.dataset.tab === 'order' ? 50 : 10);
+    scrollTo({ top, behavior: 'smooth' });
+    markTab(t.dataset.tab);
   });
+  const spy = () => {
+    if (!form.isConnected) { window.removeEventListener('scroll', spy); return; }
+    let cur = 'order';
+    $$('[data-pane]', form).forEach(p => { if (p.getBoundingClientRect().top <= offset() + 40) cur = p.dataset.pane; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = 'design';
+    markTab(cur);
+  };
+  window.addEventListener('scroll', spy, { passive: true });
 
   // ---------------- collection → categories + measurement fields ----------------
   const drawCategories = () => {

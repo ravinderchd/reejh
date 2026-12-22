@@ -650,3 +650,23 @@ input.vc-on,textarea.vc-on{padding-right:66px!important}
   .cust-acts{flex:1 1 100%;gap:10px}
   .cust-acts .pill{flex:1;justify-content:center}
 }
+
+/* Lead form: every section on one page, tab row = sticky jump links */
+.jump-tabs{position:sticky;top:var(--tb-h,64px);z-index:5;background:var(--paper);margin:-4px -20px 16px;padding:0 20px}
+.lf-sec{border-top:1px solid var(--line);margin-top:26px;padding-top:6px}
+.lf-h{font-family:var(--serif);font-weight:normal;color:var(--crimson);font-size:22px;margin:10px 0 14px}
+@media (max-width:760px){.jump-tabs{margin:-4px -14px 14px;padding:0 14px}}
+.cust-orders{margin-top:6px;display:flex;flex-direction:column;gap:6px}
+.cust-orders .lb{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.cust-order{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;text-decoration:none;color:var(--ink);background:#fff}
+.cust-order:hover{border-color:var(--rose)}
+.cust-order b{color:var(--crimson);font-family:var(--serif);font-size:16px}
+.cust-order span{color:var(--muted);font-size:12.5px;text-transform:capitalize}
+.cust-order em{margin-left:auto;font-style:normal;color:var(--ruby);font-size:12.5px;white-space:nowrap}
+
+/* Leads: status chips with counts */
+.status-chips .fcount{font-size:10.5px;opacity:.75;margin-left:2px}
+.status-chips .fcount:empty{display:none}
+.status-chips .fchip.owner{border-style:dashed}
+.status-chips .fchip.owner.on{border-style:solid}
+@media (max-width:760px){.status-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.status-chips .fchip{flex:0 0 auto}}

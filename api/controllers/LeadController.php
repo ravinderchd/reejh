@@ -22,10 +22,6 @@ final class LeadController
         $days = max(1, (int) Db::setting('delivery_alert_days', '3'));
         $w = ['1=1']; $p = [];
 
-        $status = Http::query('status', 'open');
-        if ($status === 'open') $w[] = 'v.status IN ' . self::OPEN;
-        elseif ($status !== 'all' && $status !== '') { $w[] = 'v.status = ?'; $p[] = $status; }
-
         foreach (['stage' => 'v.stage_id', 'category' => 'v_cat_id', 'assigned' => 'v.assigned_to', 'customer' => 'v.customer_id'] as $q => $col) {
             $val = Http::query($q, '');
             if ($val !== '' && ctype_digit($val)) {
@@ -51,8 +47,31 @@ final class LeadController
             array_push($p, $like, $like, $digits !== '' ? "%$digits%" : $like, $like, $like);
         }
 
+        // money left on an order (Owner filters "Payment due" / "Closed")
+        $money = Auth::can('leads.view_amount');
+        $paidJoin = 'LEFT JOIN (SELECT lead_id, SUM(amount) AS paid FROM lead_payments GROUP BY lead_id) pp ON pp.lead_id = v.id';
+        $dueCond = "l.closed_at IS NULL AND v.status <> 'cancelled' AND l.total_amount IS NOT NULL AND l.total_amount > COALESCE(pp.paid,0)";
+
+        // chip counts: same filters, any status
+        $base = "FROM v_leads v JOIN leads l ON l.id = v.id $paidJoin WHERE " . implode(' AND ', $w);
+        $counts = array_column(Db::all("SELECT v.status, COUNT(*) AS n $base GROUP BY v.status", $p), 'n', 'status');
+        $counts = array_map('intval', $counts);
+        $counts['open'] = array_sum(array_intersect_key($counts, array_flip(['enquiry', 'confirmed', 'in_production', 'ready'])));
+        $counts['all'] = array_sum(array_intersect_key($counts, array_flip(['enquiry', 'confirmed', 'in_production', 'ready', 'shipped', 'delivered', 'cancelled'])));
+        if ($money) {
+            $counts['closed'] = (int) Db::val("SELECT COUNT(*) $base AND l.closed_at IS NOT NULL", $p);
+            $counts['due'] = (int) Db::val("SELECT COUNT(*) $base AND $dueCond", $p);
+        }
+
+        $status = Http::query('status', 'open');
+        if (in_array($status, ['closed', 'due'], true) && !$money) Http::fail(403, 'Only the Owner can see payment filters');
+        if ($status === 'open') $w[] = 'v.status IN ' . self::OPEN;
+        elseif ($status === 'closed') $w[] = 'l.closed_at IS NOT NULL';
+        elseif ($status === 'due') $w[] = $dueCond;
+        elseif ($status !== 'all' && $status !== '') { $w[] = 'v.status = ?'; $p[] = $status; }
+
         $where = implode(' AND ', $w);
-        $from = "FROM v_leads v JOIN leads l ON l.id = v.id WHERE $where";
+        $from = "FROM v_leads v JOIN leads l ON l.id = v.id $paidJoin WHERE $where";
         $total = (int) Db::val("SELECT COUNT(*) $from", $p);
 
         $sort = match (Http::query('sort', 'delivery')) {
@@ -60,14 +79,17 @@ final class LeadController
             'lead'   => 'v.lead_no DESC',
             default  => 'v.delivery_date IS NULL, v.delivery_date, v.id DESC',
         };
-        $rows = Db::all("SELECT v.*, CASE
+        $extra = $money ? "l.total_amount, COALESCE(pp.paid,0) AS paid, l.closed_at," : '';
+        $rows = Db::all("SELECT v.*, $extra CASE
                     WHEN v.status IN ('delivered','shipped','cancelled') OR v.delivery_date IS NULL THEN 'none'
                     WHEN v.delivery_date < CURDATE() THEN 'overdue'
                     WHEN v.delivery_date <= " . Db::addDays('CURDATE()', (string) $days) . " THEN 'due_soon'
                     ELSE 'ok' END AS delivery_flag
                 $from ORDER BY $sort LIMIT $per OFFSET $offset", $p);
 
-        return ['rows' => $rows, 'total' => $total, 'page' => $page, 'per' => $per];
+        if ($money) foreach ($rows as &$r) $r['balance'] = $r['total_amount'] === null ? null : round((float) $r['total_amount'] - (float) $r['paid'], 2);
+        unset($r);
+        return ['rows' => $rows, 'total' => $total, 'page' => $page, 'per' => $per, 'counts' => $counts];
     }
 
     public static function get(int $id): array
