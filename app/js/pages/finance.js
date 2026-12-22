@@ -1,6 +1,7 @@
 // Payments & Finance (owner): money received by day / month / year / financial year, balances to collect, print & CSV.
 import { get, qs } from '../api.js';
 import { esc, fmt, stagger, skeleton, empty, downloadCsv, toast, statusChip, $, $$ } from '../ui.js';
+import { financeTabs } from './financeOverview.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -90,6 +91,7 @@ export async function render(ctx) {
     <div class="ph">Earnings <small>${esc(R.label)}</small>
       <span class="spacer"></span>
       <div class="row">
+        ${financeTabs('dates')}
         <div class="seg">${VIEWS.map(([k, l]) => `<button class="${view === k ? 'on' : ''}" data-view="${k}">${l}</button>`).join('')}</div>
         <button class="btn ghost sm" data-shift="-1" title="Previous">‹</button>${picker}<button class="btn ghost sm" data-shift="1" title="Next">›</button>
         <button class="btn ghost sm" data-csv>⤓ CSV</button><button class="btn ghost sm" data-print>⎙ Print</button>

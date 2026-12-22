@@ -1,6 +1,7 @@
 import { get } from '../api.js';
 import { store, can } from '../store.js';
-import { esc, fmt, deliveryChip, statusChip, sparkles, animate, stagger, skeleton, empty, $$ } from '../ui.js';
+import { esc, fmt, deliveryChip, statusChip, sparkles, animate, stagger, skeleton, empty, $, $$ } from '../ui.js';
+import { barChart, legend, shortMoney, SERIES } from '../charts.js';
 
 export async function render(ctx) {
   ctx.title('Dashboard');
@@ -33,6 +34,28 @@ export async function render(ctx) {
         <b data-count="${s.n}">0</b>${esc(s.name)}</a>`).join('')}
     </div>
     ${c.enquiries ? `<p class="hint" style="margin-top:10px">${c.enquiries} enquir${c.enquiries === 1 ? 'y' : 'ies'} not yet confirmed · <a href="#/leads?status=enquiry">view</a></p>` : ''}
+  </section>
+
+  ${d.finance ? (() => { const F = d.finance, T = F.totals; return `<section class="panel dash-fin">
+    <h3>Finance <small>owner only</small> <a class="link" href="#/finance/overview">Full report →</a></h3>
+    <div class="stats light fin-stats">
+      <div class="stat"><b>${fmt.money(F.month.received)}</b><span>Received in ${esc(F.month.label)}</span></div>
+      <div class="stat"><b>${fmt.money(F.fy.received)}</b><span>Received in ${esc(F.fy.label)}</span></div>
+      <div class="stat"><b>${fmt.money(T.received)}</b><span>Total received till now</span></div>
+      <div class="stat due"><b>${fmt.money(T.due_open)}</b><span>Balance left (${T.due_n} order${T.due_n === 1 ? '' : 's'})</span></div>
+    </div>
+    <div class="grid2 charts">
+      <div><h4 class="chart-h">Money received <small>last 6 months</small></h4>${legend([{ label: 'Cash', color: SERIES.ruby }, { label: 'Online', color: SERIES.gold }])}<div class="chart" id="dch-money"></div></div>
+      <div><h4 class="chart-h">Orders completed <small>last 6 months</small></h4><div class="chart" id="dch-done"></div></div>
+    </div></section>`; })() : ''}
+
+  <section class="panel">
+    <h3>Orders completed <small>shipped or delivered</small></h3>
+    <div class="stats light fin-stats">
+      <div class="stat"><b data-count="${d.done.week}">0</b><span>This week</span></div>
+      <div class="stat"><b data-count="${d.done.month}">0</b><span>This month</span></div>
+      <div class="stat"><b data-count="${d.done.year}">0</b><span>This year</span></div>
+    </div>
   </section>
 
   <div class="${stock ? 'g2' : ''}">
@@ -68,6 +91,15 @@ export async function render(ctx) {
       : empty('No leads yet', ' Create your first lead to get started.', can('leads.create') ? '<a class="btn" href="#/leads/new">＋ Create first lead</a>' : '')}
   </section>`;
 
+  if (d.finance) {
+    const M = d.finance.months, labels = M.map(p => p.label.split(' ')[0]);
+    barChart($('#dch-money'), { labels, height: 190, aria: 'Money received per month, cash and online', yFmt: shortMoney, vFmt: (v) => fmt.money(v), tipTitle: (i) => M[i].label,
+      series: [{ label: 'Cash', color: SERIES.ruby, values: M.map(p => p.cash) }, { label: 'Online', color: SERIES.gold, values: M.map(p => p.online) }],
+      onClick: (i) => ctx.go('#/finance?view=month&at=' + M[i].from) });
+    barChart($('#dch-done'), { labels, height: 190, aria: 'Orders completed per month', yFmt: (v) => (Number.isInteger(v) ? String(v) : ''), vFmt: String, tipTitle: (i) => M[i].label,
+      series: [{ label: 'Orders completed', color: SERIES.ruby, values: M.map(p => p.done_n) }],
+      tipFmt: (i) => [['Value', fmt.money(M[i].done_value)], ['Left to collect', fmt.money(M[i].done_left)]] });
+  }
   sparkles(ctx.view.querySelector('.band'), 6);
   stagger(ctx.view, '.panel, tbody tr');
   animate(ctx.view);

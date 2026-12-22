@@ -209,6 +209,117 @@ final class FinanceController
         return $m;
     }
 
+    // =====================================================================
+    // Overview: orders completed + money, week / month / year / financial year
+    // =====================================================================
+
+    /** GET /finance/overview?group=week|month|year|fy&n=12 */
+    public static function overview(): array
+    {
+        Auth::need('finance.view');
+        $group = in_array(Http::query('group'), ['week', 'month', 'year', 'fy'], true) ? Http::query('group') : 'month';
+        $n = max(1, min(60, (int) (Http::query('n') ?? ($group === 'week' || $group === 'month' ? 12 : 5))));
+        return self::build($group, $n) + ['business' => Db::setting('business_name', 'Reejh Closet')];
+    }
+
+    /** start date (Y-m-d) of the period holding $date */
+    public static function periodStart(string $group, string $date): string
+    {
+        $t = strtotime($date);
+        $y = (int) date('Y', $t); $m = (int) date('n', $t);
+        return match ($group) {
+            'week' => date('Y-m-d', strtotime('monday this week', $t)),
+            'month' => sprintf('%04d-%02d-01', $y, $m),
+            'year' => "$y-01-01",
+            'fy' => sprintf('%04d-04-01', $m >= 4 ? $y : $y - 1),
+        };
+    }
+
+    private static function periodEnd(string $group, string $start): string
+    {
+        return date('Y-m-d', strtotime($start . ' ' . match ($group) {
+            'week' => '+6 days', 'month' => '+1 month -1 day', 'year' => '+1 year -1 day', 'fy' => '+1 year -1 day' }));
+    }
+
+    private static function periodLabel(string $group, string $start): string
+    {
+        $t = strtotime($start);
+        return match ($group) {
+            'week' => date('j M', $t) . ' – ' . date('j M', strtotime($start . ' +6 days')),
+            'month' => date('M Y', $t),
+            'year' => date('Y', $t),
+            'fy' => 'FY ' . date('Y', $t) . '-' . date('y', strtotime($start . ' +1 year')),
+        };
+    }
+
+    /** Orders completed (shipped / delivered) with their value and what has been paid on them. */
+    public static function doneOrders(): array
+    {
+        return Db::all("SELECT l.id, l.lead_no, c.name AS customer_name, l.status, l.total_amount, l.closed_at,
+                               COALESCE(dn.done_at, l.updated_at) AS done_at, COALESCE(pp.paid, 0) AS paid
+                          FROM leads l JOIN customers c ON c.id = l.customer_id
+                     LEFT JOIN (SELECT lead_id, MAX(completed_at) AS done_at FROM lead_stages WHERE status = 'done' GROUP BY lead_id) dn ON dn.lead_id = l.id
+                     LEFT JOIN (SELECT lead_id, SUM(amount) AS paid FROM lead_payments GROUP BY lead_id) pp ON pp.lead_id = l.id
+                         WHERE l.deleted_at IS NULL AND l.status IN ('shipped', 'delivered')");
+    }
+
+    public static function build(string $group, int $n): array
+    {
+        // the last $n periods, oldest first, ending with the current one
+        $periods = []; $cur = self::periodStart($group, date('Y-m-d'));
+        $step = ['week' => '-7 days', 'month' => '-1 month', 'year' => '-1 year', 'fy' => '-1 year'][$group];
+        for ($i = 0; $i < $n; $i++) {
+            $periods[$cur] = ['key' => $cur, 'label' => self::periodLabel($group, $cur), 'from' => $cur, 'to' => self::periodEnd($group, $cur),
+                'done_n' => 0, 'done_value' => 0.0, 'done_paid' => 0.0, 'done_left' => 0.0, 'done_unpriced' => 0,
+                'received' => 0.0, 'cash' => 0.0, 'online' => 0.0, 'payments' => 0, 'booked_n' => 0, 'booked_value' => 0.0];
+            $cur = date('Y-m-d', strtotime($cur . ' ' . $step));
+        }
+        $periods = array_reverse($periods, true);
+        $bucket = static fn(?string $d) => $d ? self::periodStart($group, substr($d, 0, 10)) : null;
+
+        $tot = ['done_n' => 0, 'done_value' => 0.0, 'done_paid' => 0.0, 'done_left' => 0.0, 'done_unpriced' => 0,
+                'received' => 0.0, 'cash' => 0.0, 'online' => 0.0, 'payments' => 0];
+        foreach (self::doneOrders() as $o) {
+            $priced = $o['total_amount'] !== null;
+            $value = (float) $o['total_amount']; $paid = (float) $o['paid'];
+            $left = $priced ? max(0.0, $value - $paid) : 0.0;
+            $add = static function (array &$t) use ($priced, $value, $paid, $left): void {
+                $t['done_n']++; if (!$priced) $t['done_unpriced']++;
+                $t['done_value'] += $value; $t['done_paid'] += $paid; $t['done_left'] += $left;
+            };
+            $add($tot);
+            $b = $bucket($o['done_at']);
+            if (isset($periods[$b])) $add($periods[$b]);
+        }
+        foreach (Db::all('SELECT p.amount, p.method, p.paid_on FROM lead_payments p JOIN leads l ON l.id = p.lead_id WHERE l.deleted_at IS NULL') as $p) {
+            $a = (float) $p['amount']; $mode = self::simple($p['method']);
+            $tot['received'] += $a; $tot[$mode] += $a; $tot['payments']++;
+            $b = $bucket($p['paid_on']);
+            if (isset($periods[$b])) { $periods[$b]['received'] += $a; $periods[$b][$mode] += $a; $periods[$b]['payments']++; }
+        }
+        foreach (Db::all("SELECT order_date, total_amount FROM leads WHERE deleted_at IS NULL AND status <> 'cancelled' AND order_date IS NOT NULL") as $o) {
+            $b = $bucket($o['order_date']);
+            if (isset($periods[$b])) { $periods[$b]['booked_n']++; $periods[$b]['booked_value'] += (float) $o['total_amount']; }
+        }
+        // money still to come: every open order with a price that is not fully paid (closed leads are settled)
+        $open = Db::one("SELECT COUNT(*) AS n, COALESCE(SUM(l.total_amount - COALESCE(pp.paid,0)),0) AS due
+                           FROM leads l LEFT JOIN (SELECT lead_id, SUM(amount) AS paid FROM lead_payments GROUP BY lead_id) pp ON pp.lead_id = l.id
+                          WHERE l.deleted_at IS NULL AND l.closed_at IS NULL AND l.status <> 'cancelled'
+                            AND l.total_amount IS NOT NULL AND l.total_amount > COALESCE(pp.paid,0)");
+        $inWork = Db::one("SELECT COUNT(*) AS n, COALESCE(SUM(l.total_amount),0) AS value, COALESCE(SUM(pp.paid),0) AS paid
+                             FROM leads l LEFT JOIN (SELECT lead_id, SUM(amount) AS paid FROM lead_payments GROUP BY lead_id) pp ON pp.lead_id = l.id
+                            WHERE l.deleted_at IS NULL AND l.status IN ('confirmed','in_production','ready')");
+        $r2 = static fn($row) => array_map(static fn($v) => is_float($v) ? round($v, 2) : $v, $row);
+        return [
+            'group' => $group,
+            'periods' => array_values(array_map($r2, $periods)),
+            'totals' => $r2($tot) + [
+                'due_open' => round((float) $open['due'], 2), 'due_n' => (int) $open['n'],
+                'in_work_n' => (int) $inWork['n'], 'in_work_value' => round((float) $inWork['value'], 2), 'in_work_paid' => round((float) $inWork['paid'], 2),
+            ],
+        ];
+    }
+
     /** cash or online (UPI, card, bank count as online) */
     public static function simple(string $m): string { return $m === 'cash' ? 'cash' : 'online'; }
 

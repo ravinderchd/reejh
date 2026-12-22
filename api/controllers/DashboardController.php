@@ -39,6 +39,23 @@ final class DashboardController
         $out = ['counts' => $counts, 'pipeline' => $pipeline, 'upcoming' => $upcoming, 'recent' => $recent, 'alert_days' => $days,
                 'stuck' => array_map(static fn($r) => array_diff_key($r, ['alert_sent_at' => 1]), $stuck), 'stuck_hours' => AlertController::hours()];
 
+        // orders completed (shipped / delivered): counts for everyone, money for the Owner
+        $done = ['week' => 0, 'month' => 0, 'year' => 0];
+        $starts = ['week' => FinanceController::periodStart('week', date('Y-m-d')), 'month' => date('Y-m-01'), 'year' => date('Y-01-01')];
+        foreach (FinanceController::doneOrders() as $o) {
+            foreach ($starts as $k => $from) if (substr((string) $o['done_at'], 0, 10) >= $from) $done[$k]++;
+        }
+        $out['done'] = $done;
+        if (Auth::can('finance.view')) {
+            $m = FinanceController::build('month', 6);
+            $fy = FinanceController::build('fy', 1)['periods'][0];
+            $cur = end($m['periods']);
+            $out['finance'] = [
+                'month' => $cur, 'fy' => ['label' => $fy['label'], 'received' => $fy['received'], 'done_n' => $fy['done_n'], 'done_value' => $fy['done_value']],
+                'totals' => $m['totals'], 'months' => $m['periods'],
+            ];
+        }
+
         if (Auth::can('stock.view')) {
             $out['low_stock'] = Db::all('SELECT id, kind, name, color, unit, available_stock, free_stock, min_qty
                                            FROM v_low_stock ORDER BY (available_stock / NULLIF(min_qty,0)), name LIMIT 8');

@@ -41,6 +41,7 @@ return [
     ['POST',   '/leads/{id}/close',               [FinanceController::class, 'close']],
     ['DELETE', '/payments/{id}',                  [FinanceController::class, 'deletePayment']],
     ['GET',    '/finance',                        [FinanceController::class, 'summary']],
+    ['GET',    '/finance/overview',               [FinanceController::class, 'overview']],
     ['PUT',    '/leads/{id}/stages/{sid}',        [LeadController::class, 'stage']],
     ['POST',   '/leads/{id}/materials',           [LeadController::class, 'addMaterial']],
     ['POST',   '/leads/{id}/materials/{mid}/{action}', [LeadController::class, 'materialAction']],
