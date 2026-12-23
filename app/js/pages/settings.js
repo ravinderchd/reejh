@@ -1,4 +1,4 @@
-import { get, post, put, api } from '../api.js';
+import { get, post, put, del, api } from '../api.js';
 import { store, can } from '../store.js';
 import { esc, fmt, icon, modal, busy, toast, stagger, skeleton, empty, confirmBox, $, $$ } from '../ui.js';
 
@@ -72,10 +72,19 @@ function userForm(ctx, roles, u = null) {
       ${u ? `<div class="fld"><label>Status</label><select class="inp" name="is_active"><option value="1" ${+u.is_active ? 'selected' : ''}>Active</option><option value="0" ${+u.is_active ? '' : 'selected'}>Disabled (cannot sign in)</option></select></div>`
           : `<div class="fld"><label>Temporary password <span class="req">*</span></label><input class="inp" name="password" type="text" autocomplete="new-password" placeholder="min 8 characters"></div>`}
       </div></form>`,
-    foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>${u ? 'Save' : 'Add user'}</button>`,
-    onMount: (el, close) => $('[data-save]', el).onclick = async (e) => {
-      const v = Object.fromEntries(new FormData($('#uf', el)));
-      try { await busy(e.currentTarget, () => u ? put('/users/' + u.id, v) : post('/users', v)); close(); toast(u ? 'Saved' : 'User added ✦'); ctx.reload(); } catch { /* shown */ }
+    foot: `${u && +u.id !== +store.user.id ? '<button class="btn danger" data-del style="margin-right:auto">Delete user</button>' : ''}<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>${u ? 'Save' : 'Add user'}</button>`,
+    onMount: (el, close) => {
+      $('[data-save]', el).onclick = async (e) => {
+        const v = Object.fromEntries(new FormData($('#uf', el)));
+        try { await busy(e.currentTarget, () => u ? put('/users/' + u.id, v) : post('/users', v)); close(); toast(u ? 'Saved' : 'User added ✦'); ctx.reload(); } catch { /* shown */ }
+      };
+      $('[data-del]', el)?.addEventListener('click', async (e) => {
+        if (!(await confirmBox(`Delete ${u.name} (${u.username})? They can no longer sign in. Their name stays in the order history, and their open orders become unassigned. To only stop them signing in for a while, set Status to Disabled instead.`, { ok: 'Delete user', danger: true, title: 'Delete user' }))) return;
+        try {
+          const r = await busy(e.currentTarget, () => del('/users/' + u.id));
+          close(); toast(`${u.name} deleted${r.unassigned ? ` · ${r.unassigned} open order(s) now unassigned` : ''}`); ctx.reload();
+        } catch { /* shown */ }
+      });
     },
   });
 }
@@ -89,13 +98,48 @@ async function roles(ctx, body) {
   const draw = () => {
     const role = r.roles.find(x => +x.id === roleId) || r.roles[0];
     const locked = role.code === 'owner';
-    body.innerHTML = `<div class="row" style="margin-bottom:14px"><div class="seg">${r.roles.map(x => `<button class="${+x.id === +role.id ? 'on' : ''}" data-role="${x.id}">${esc(x.name)}</button>`).join('')}</div>
-        <span class="spacer"></span>${locked ? '<span class="chip gold">Owner always has every permission</span>' : '<button class="btn sm" data-save>Save permissions</button>'}</div>
+    body.innerHTML = `<div class="row" style="margin-bottom:10px;gap:10px;flex-wrap:wrap"><div class="seg wrap role-seg">${r.roles.map(x => `<button class="${+x.id === +role.id ? 'on' : ''}" data-role="${x.id}">${esc(x.name)} <small>${+x.users}</small></button>`).join('')}</div>
+        <button class="btn ghost sm" data-newrole>＋ New role</button></div>
+      <div class="row" style="margin-bottom:14px;gap:8px;flex-wrap:wrap">
+        ${locked ? '<span class="chip gold">Owner always has every permission</span>' : ''}
+        <span class="muted" style="font-size:12.5px">${+role.users} user${+role.users === 1 ? '' : 's'} · ${+role.is_system ? 'built-in role' : 'added here'}</span>
+        <span class="spacer"></span>
+        ${!locked || store.user.role === 'owner' ? '<button class="btn plain sm" data-rename>✎ Rename</button>' : ''}
+        ${+role.is_system ? '' : '<button class="btn plain sm" data-delrole style="color:var(--red)">Delete role</button>'}
+        ${locked ? '' : '<button class="btn sm" data-save>Save permissions</button>'}</div>
       ${role.description ? `<p class="muted" style="margin-bottom:14px">${esc(role.description)}</p>` : ''}
       <div class="perm-grid">${mods.map(m => `<div class="perm-mod"><div class="eyebrow">${esc(m)}</div>
         ${r.permissions.filter(p => p.module === m).map(p => `<label class="check"><input type="checkbox" value="${p.code}" ${role.permissions.includes(p.code) ? 'checked' : ''} ${locked ? 'disabled' : ''}>
           <span>${esc(p.name)}</span></label>`).join('')}</div>`).join('')}</div>`;
     $$('[data-role]', body).forEach(b => b.onclick = () => { roleId = +b.dataset.role; sessionStorage.setItem('rc_role_tab', roleId); draw(); });
+    const roleForm = (x) => modal({
+      title: x ? 'Rename ' + x.name : 'New role',
+      body: `<form class="form" id="rf"><div class="fld"><label>Role name <span class="req">*</span></label><input class="inp" name="name" value="${esc(x?.name)}" placeholder="e.g. Tailor, Accountant, Front desk"></div>
+        <div class="fld"><label>What this role is for</label><input class="inp" name="description" value="${esc(x?.description)}" placeholder="optional"></div>
+        ${x ? '' : `<div class="fld"><label>Start with the permissions of</label><select class="inp" name="copy_from"><option value="">Nothing — I will tick them</option>${r.roles.filter(y => y.code !== 'owner').map(y => `<option value="${y.id}">${esc(y.name)}</option>`).join('')}</select></div>
+        <p class="hint">You can tick or untick permissions after it is created.</p>`}</form>`,
+      foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>${x ? 'Save' : 'Create role'}</button>`,
+      onMount: (el, close) => {
+        const f = $('#rf', el);
+        f.onsubmit = (e) => { e.preventDefault(); $('[data-save]', el).click(); };
+        $('[data-save]', el).onclick = async (e) => {
+          const v = Object.fromEntries(new FormData(f));
+          try {
+            const next = await busy(e.currentTarget, () => x ? put('/roles/' + x.id, v) : post('/roles', v));
+            r.roles = next.roles;
+            if (next.created_id) { roleId = +next.created_id; sessionStorage.setItem('rc_role_tab', roleId); }
+            close(); toast(x ? 'Role renamed' : `Role “${v.name}” created ✦ — tick its permissions and save`); draw();
+          } catch { /* shown */ }
+        };
+      },
+    });
+    $('[data-newrole]', body).onclick = () => roleForm(null);
+    $('[data-rename]', body)?.addEventListener('click', () => roleForm(role));
+    $('[data-delrole]', body)?.addEventListener('click', async (e) => {
+      if (+role.users) return toast(`Move the ${role.users} user(s) with “${role.name}” to another role first (Users tab → Edit)`, 'err');
+      if (!(await confirmBox(`Delete the role “${role.name}”?`, { ok: 'Delete role', danger: true }))) return;
+      try { const next = await busy(e.currentTarget, () => del('/roles/' + role.id)); r.roles = next.roles; roleId = r.roles.find(y => y.code !== 'owner')?.id; sessionStorage.removeItem('rc_role_tab'); toast('Role deleted'); draw(); } catch { /* shown */ }
+    });
     $('[data-save]', body)?.addEventListener('click', async (e) => {
       const permissions = $$('.perm-grid input:checked', body).map(i => i.value);
       try { await busy(e.currentTarget, () => put(`/roles/${role.id}/permissions`, { permissions })); role.permissions = permissions; toast(role.name + ' permissions saved ✦'); } catch { /* shown */ }

@@ -670,3 +670,5 @@ input.vc-on,textarea.vc-on{padding-right:66px!important}
 .status-chips .fchip.owner{border-style:dashed}
 .status-chips .fchip.owner.on{border-style:solid}
 @media (max-width:760px){.status-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.status-chips .fchip{flex:0 0 auto}}
+
+.role-seg small{opacity:.65;font-size:10.5px;margin-left:2px}
