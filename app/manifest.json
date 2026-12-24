@@ -2,13 +2,13 @@
   "name": "Reejh Closet",
   "short_name": "Reejh Closet",
   "description": "Boutique leads, measurements and fabric & lace stock",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#5E0B24",
   "theme_color": "#5E0B24",
   "icons": [
-    { "src": "/img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
 }

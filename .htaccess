@@ -1,0 +1,15 @@
+# Apache / LiteSpeed hosting (Hostinger): serve the app from app/ and the API from api/index.php.
+# Works at a domain root and in a sub-folder (e.g. public_html/crm → reejhcloset.com/crm/).
+# Everything else in this folder (.env, database/, tools/, storage/, uploads/ …) is never served.
+Options -Indexes
+DirectoryIndex disabled
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # API: /api/anything → api/index.php (it reads the path from the address)
+  RewriteRule ^api(/.*)?$ api/index.php [QSA,L]
+  # the app: every other address is looked up inside app/
+  RewriteRule ^(.*)$ app/$1 [QSA,L]
+</IfModule>
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>

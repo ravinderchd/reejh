@@ -21,3 +21,6 @@ Thumbs.db
 .livedb*
 .supabase
 .supabase*
+
+# database exports (customer data) — never commit
+exports/

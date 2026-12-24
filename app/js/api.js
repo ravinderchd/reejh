@@ -1,5 +1,6 @@
 // API client: JSON calls with the access token, automatic refresh on 401.
-const BASE = '/api';
+// "/api" on a domain root (Vercel), "/crm/api" when the app sits in a folder (reejhcloset.com/crm/)
+export const BASE = new URL('api', document.baseURI).pathname;
 const K = { token: 'rc_token', refresh: 'rc_refresh' };
 
 export const session = {

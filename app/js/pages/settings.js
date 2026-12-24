@@ -1,4 +1,4 @@
-import { get, post, put, del, api } from '../api.js';
+import { BASE, get, post, put, del, api } from '../api.js';
 import { store, can } from '../store.js';
 import { esc, fmt, icon, modal, busy, toast, stagger, skeleton, empty, confirmBox, $, $$ } from '../ui.js';
 
@@ -298,7 +298,7 @@ async function sample(ctx, body) {
     },
     async raw(path, signedIn) {
       try {
-        const r = signedIn ? await api('GET', path, undefined, { raw: true }) : await fetch('/api' + path, { redirect: 'manual', cache: 'no-store' });
+        const r = signedIn ? await api('GET', path, undefined, { raw: true }) : await fetch(BASE + path, { redirect: 'manual', cache: 'no-store' });
         return { ok: r.ok, status: r.status, bytes: r.ok ? (await r.arrayBuffer()).byteLength : 0 };
       } catch (e) { return { ok: false, status: e.status || 0, bytes: 0 }; }
     },

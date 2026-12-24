@@ -1,7 +1,8 @@
 // Service worker: caches the app shell so it opens fast and works on a weak connection.
 // API calls are never cached (always live data).
-const CACHE = 'rc-shell-v1';
-const SHELL = ['/', '/index.html', '/css/app.css', '/manifest.json', '/img/icon.svg'];
+const CACHE = 'rc-shell-v2';
+// relative to this file, so it works at a domain root and in a folder (/crm/)
+const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.json', 'img/icon.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -11,7 +12,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
+  if (e.request.method !== 'GET' || url.pathname.includes('/api/')) return;
   // Network first, fall back to cache (so updates show immediately when online)
   e.respondWith(
     fetch(e.request).then(res => {
@@ -20,6 +21,6 @@ self.addEventListener('fetch', e => {
         caches.open(CACHE).then(c => c.put(e.request, copy));
       }
       return res;
-    }).catch(() => caches.match(e.request).then(r => r || caches.match('/index.html')))
+    }).catch(() => caches.match(e.request).then(r => r || caches.match(new URL('index.html', self.location).href)))
   );
 });
