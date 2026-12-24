@@ -34,7 +34,7 @@ export async function render(ctx) {
   <form id="lf" class="form" novalidate autocomplete="off">
     <section class="panel">
       <div class="ph">${id ? `<span><span class="ls" style="font-size:26px">${esc(L.lead_no)}</span> ${statusChip(L.status)}</span>` : 'New lead <small>LS number is created automatically</small>'}
-        <span class="row"><button type="button" class="btn ghost sm" data-copy>↺ Copy from previous order</button></span></div>
+        <span class="row"><button type="button" class="btn ghost sm assign-btn" id="aschip" title="Who works on this order"></button><button type="button" class="btn ghost sm" data-copy>↺ Copy from previous order</button></span></div>
       <div id="cust"></div>
     </section>
 
@@ -340,6 +340,18 @@ export async function render(ctx) {
   paintSwatches();
 
   // ---------------- copy from previous order ----------------
+  // header chip: who the order is assigned to (kept in step with the Assigned to field)
+  const asSel = $('[name=assigned_to]'), asChip = $('#aschip');
+  const showAssigned = () => {
+    const o = asSel.selectedOptions[0];
+    const name = asSel.value ? o.textContent.split(' · ')[0] : '';
+    asChip.innerHTML = '👤 ' + (name ? 'Assigned to <b>' + esc(name) + '</b>' : 'Not assigned');
+    asChip.classList.toggle('none', !name);
+  };
+  showAssigned();
+  asSel.addEventListener('change', showAssigned);
+  asChip.onclick = () => { asSel.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (!asSel.disabled) setTimeout(() => asSel.focus(), 350); };
+
   $('[data-copy]').onclick = async () => {
     if (!customer?.id) return;
     const c = await get('/customers/' + customer.id);

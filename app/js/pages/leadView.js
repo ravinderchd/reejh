@@ -43,6 +43,7 @@ export async function render(ctx) {
         <div><div class="eyebrow">Delivery</div>${deliveryChip(L.delivery_date, L.status, L.days_to_delivery === null ? null : +L.days_to_delivery)}</div>
         <div><div class="eyebrow">Status</div>${statusChip(L.status)}${L.closed_at ? ' <span class="chip green" title="Closed after the final payment">Closed ✓</span>' : ''}${waitingChip()}</div>
         <div class="r">
+          ${!L.can.assign && L.assigned_name ? `<span class="chip" title="Assigned to">👤 ${esc(L.assigned_name)}</span>` : ''}
           ${L.can.assign && !L.deleted_at ? `<button class="btn ghost sm assign-btn ${L.assigned_to ? '' : 'none'}" data-assign title="Who works on this order">👤 ${L.assigned_to ? esc(L.assigned_name) : 'Assign'}</button>` : ''}
           ${L.can.reuse && !L.deleted_at ? `<button class="btn ghost sm" data-reuse>${icon('reuse')} Reuse</button>` : ''}
           ${L.can.print ? `<a class="btn ghost sm" href="#/print/lead/${L.id}">${icon('print')} Print</a>` : ''}
