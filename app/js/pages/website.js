@@ -140,7 +140,7 @@ async function gallery(ctx, body, data) {
       <div class="ws-cb"><b>${esc(g.title)}</b><small>${esc([g.collection === 'kids' ? 'Kids' : 'Women', g.category, g.lead_no].filter(Boolean).join(' · '))} · ${g.photos.length} photo${g.photos.length === 1 ? '' : 's'}</small>
       <div class="row" style="gap:6px"><span class="chip ${g.is_live ? 'green' : ''}">${g.is_live ? 'Shown' : 'Hidden'}</span><span class="spacer"></span>
         <button class="btn plain sm" data-edit>${icon('edit')} Edit</button><button class="btn plain sm" data-live>${g.is_live ? 'Hide' : 'Show'}</button><button class="btn plain sm" data-del title="Remove from website">${icon('trash')}</button></div></div></div>`).join('')}</div>`
-      : empty('No creations yet', ' Approve a finished order above, or add one with your own photos.')}`;
+      : `<div class="ws-starter">${empty('No creations yet', ` Until you add one, the website shows ${data.starter_count} starting creations (free stand-in photos). They all disappear as soon as you approve an order or add your own.`)}</div>`}`;
 
   loadThumbs(body);
   $$('[data-approve]', body).forEach(b => b.onclick = () => {

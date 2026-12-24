@@ -8,7 +8,7 @@ if (preg_match('#^/api(/|$)#', $path)) {
 }
 // the public website: /website or /site/ (and its assets)
 if (preg_match('#^/(website|site)/?$#', $path)) { require __DIR__ . '/site/index.php'; return true; }
-if (preg_match('#^/site/assets/(img/)?[\w.-]+$#', $path)) {
+if (preg_match('#^/site/assets/(img/(works/)?)?[\w.-]+$#', $path)) {
     $f = __DIR__ . $path;
     if (!is_file($f)) { http_response_code(404); return true; }
     header('Content-Type: ' . (str_ends_with($f, '.css') ? 'text/css' : (str_ends_with($f, '.jpg') ? 'image/jpeg' : 'text/javascript')));

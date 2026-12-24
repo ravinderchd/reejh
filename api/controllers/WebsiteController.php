@@ -115,6 +115,7 @@ final class WebsiteController
         return [
             'texts' => Site::texts(), 'defaults' => Site::TEXT, 'saved' => array_keys($saved), 'slots' => $slots,
             'gallery' => self::galleryRows(),
+            'starter_count' => count(Site::STARTER),
             'new_enquiries' => (int) Db::val("SELECT COUNT(*) FROM site_enquiries WHERE status = 'new'"),
             'categories' => Db::all("SELECT pc.name, c.code AS collection FROM product_categories pc JOIN collections c ON c.id = pc.collection_id WHERE pc.is_active = 1 AND pc.deleted_at IS NULL ORDER BY c.sort, pc.sort, pc.name"),
         ];

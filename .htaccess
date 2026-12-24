@@ -9,7 +9,7 @@ DirectoryIndex disabled
   RewriteRule ^api(/.*)?$ api/index.php [QSA,L]
   # the public website: site/ (index.php and its assets only)
   RewriteRule ^site/?$ site/index.php [L]
-  RewriteRule ^site/(index\.php|assets/(img/)?[\w.-]+)$ - [L]
+  RewriteRule ^site/(index\.php|assets/(img/(works/)?)?[\w.-]+)$ - [L]
   # the app: every other address is looked up inside app/
   RewriteRule ^(.*)$ app/$1 [QSA,L]
 </IfModule>

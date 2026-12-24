@@ -22,6 +22,17 @@ final class Site
         'about'         => ['About photo', 'About the boutique', 'Portrait photo of the studio or the owner'],
     ];
 
+    /** Starting creations (free Pexels photos in site/assets/img/works/), shown only while the gallery is empty. */
+    public const STARTER = [
+        ['Maroon zardozi bridal lehenga', 'Raw silk with zardozi and sequin work, paired with a heavy border dupatta.', 'Lehenga', 'adult', ['maroon-lehenga']],
+        ['Classic red bridal set', 'Hand-embroidered red bridal lehenga with a gold dupatta.', 'Lehenga', 'adult', ['red-bridal-1', 'red-bridal-2']],
+        ['Little festive pavadai', 'Silk brocade skirt and puff-sleeve blouse for a little one.', 'Lehenga', 'kids', ['kids-pavadai']],
+        ['Ivory mirror-work lehenga', 'Ivory georgette with scattered mirror work and a scalloped net dupatta.', 'Lehenga', 'adult', ['ivory-lehenga']],
+        ['Mirror-work choli for kids', 'Bright kutch-work choli with a matching dupatta.', 'Choli', 'kids', ['kids-choli']],
+        ['Pastel layered lehenga', 'Blush and teal layered lehenga with gota detailing.', 'Lehenga', 'adult', ['pastel-lehenga']],
+        ['Checked party frock', 'Cotton checks with a gold tissue skirt, light for summer functions.', 'Frock', 'kids', ['kids-frock']],
+    ];
+
     /** Text settings with their defaults (used until the Owner saves her own). */
     public const TEXT = [
         // top strip & brand
@@ -101,6 +112,19 @@ final class Site
         return $out;
     }
 
+    /** The starting creations whose photos exist, as gallery items. */
+    public static function starterItems(string $base): array
+    {
+        $root = substr($base, 0, -strlen('/api')) . '/site/assets/img/works/';
+        $out = [];
+        foreach (self::STARTER as $n => [$title, $desc, $cat, $col, $files]) {
+            $photos = [];
+            foreach ($files as $f) if (is_file(APP_ROOT . "/site/assets/img/works/$f.jpg")) $photos[] = $root . "$f.jpg";
+            if ($photos) $out[] = ['id' => -1 - $n, 'title' => $title, 'description' => $desc, 'collection' => $col, 'category' => $cat, 'photos' => $photos];
+        }
+        return $out;
+    }
+
     /** Starting photo for a place (site/assets/img/<slot>.jpg), or null. $base = API base address. */
     public static function defaultImage(string $slot, string $base): ?string
     {
@@ -158,6 +182,7 @@ final class Site
             $items[] = ['id' => (int) $r['id'], 'title' => (string) $r['title'], 'description' => (string) ($r['description'] ?? ''),
                 'collection' => $r['collection'] === 'kids' ? 'kids' : 'adult', 'category' => (string) ($r['category'] ?? ''), 'photos' => $photos];
         }
+        if (!$items) $items = self::starterItems($base);
         $cats = Db::all("SELECT pc.id, pc.name, c.code AS collection FROM product_categories pc JOIN collections c ON c.id = pc.collection_id
                           WHERE pc.is_active = 1 AND pc.deleted_at IS NULL ORDER BY c.sort, pc.sort, pc.name");
         return ['s' => self::texts(), 'items' => $items, 'categories' => $cats, 'images' => $images];
