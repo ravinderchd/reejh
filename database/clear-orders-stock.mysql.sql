@@ -14,31 +14,41 @@
 --  in File Manager afterwards (keep uploads/materials: those are the fabric photos).
 -- =====================================================================
 
-SET FOREIGN_KEY_CHECKS = 0;
+-- Works even where the server ignores "foreign key checks off" (Hostinger did).
+-- Safe to run again if an earlier try stopped half way.
 
--- customers and leads
-TRUNCATE TABLE lead_checks;
-TRUNCATE TABLE lead_payments;
-TRUNCATE TABLE lead_attachments;
-TRUNCATE TABLE lead_materials;
-TRUNCATE TABLE lead_design;
-TRUNCATE TABLE lead_colors;
-TRUNCATE TABLE lead_measurements;
-TRUNCATE TABLE lead_stages;
-TRUNCATE TABLE leads;
-TRUNCATE TABLE customers;
-
--- stock to 0: the stock figure is the sum of its movements, so no movements = 0
+-- 1. stock to 0: the stock figure is the sum of its movements, so no movements = 0.
+--    Nothing points at these two tables, so they can be emptied first.
 TRUNCATE TABLE stock_transactions;
 TRUNCATE TABLE stock_daily;
 
--- alerts about the removed leads and the old stock levels
+-- 2. everything that belongs to a lead, then the leads, then the customers
+DELETE FROM lead_checks;
+DELETE FROM lead_payments;
+DELETE FROM lead_attachments;
+DELETE FROM lead_materials;
+DELETE FROM lead_design;
+DELETE FROM lead_colors;
+DELETE FROM lead_measurements;
+DELETE FROM lead_stages;
+UPDATE leads SET copied_from_lead_id = NULL;
+DELETE FROM leads;
+DELETE FROM customers;
+
+-- 3. new rows start again at 1
+ALTER TABLE lead_payments    AUTO_INCREMENT = 1;
+ALTER TABLE lead_attachments AUTO_INCREMENT = 1;
+ALTER TABLE lead_materials   AUTO_INCREMENT = 1;
+ALTER TABLE lead_colors      AUTO_INCREMENT = 1;
+ALTER TABLE lead_stages      AUTO_INCREMENT = 1;
+ALTER TABLE leads            AUTO_INCREMENT = 1;
+ALTER TABLE customers        AUTO_INCREMENT = 1;
+
+-- 4. alerts about the removed leads and the old stock levels
 DELETE FROM notifications WHERE ref_type IN ('lead', 'material') OR type IN ('low_stock', 'delivery_due', 'delivery_overdue');
 
--- next lead is LS-0001 again
+-- 5. next lead is LS-0001 again
 UPDATE counters SET next_value = 1 WHERE name = 'lead';
-
-SET FOREIGN_KEY_CHECKS = 1;
 
 -- check: customers, leads and movements 0; stock items kept, each with 0 available
 SELECT 'customers' AS what, COUNT(*) AS how_many FROM customers
