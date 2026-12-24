@@ -43,6 +43,7 @@ return [
     ['GET',    '/finance',                        [FinanceController::class, 'summary']],
     ['GET',    '/finance/overview',               [FinanceController::class, 'overview']],
     ['PUT',    '/leads/{id}/stages/{sid}',        [LeadController::class, 'stage']],
+    ['PUT',    '/leads/{id}/checks',              [LeadController::class, 'checks']],
     ['POST',   '/leads/{id}/materials',           [LeadController::class, 'addMaterial']],
     ['POST',   '/leads/{id}/materials/{mid}/{action}', [LeadController::class, 'materialAction']],
     ['POST',   '/leads/{id}/attachments',         [AttachmentController::class, 'upload']],

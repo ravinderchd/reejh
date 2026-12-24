@@ -199,7 +199,9 @@ final class FinanceController
 
     private static function lock(int $id): array
     {
-        return Db::one('SELECT * FROM leads WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [$id]) ?? Http::fail(404, 'Lead not found');
+        $l = Db::one('SELECT * FROM leads WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [$id]) ?? Http::fail(404, 'Lead not found');
+        LeadAccess::guard($l);
+        return $l;
     }
 
     private static function method(mixed $m): string
@@ -253,14 +255,15 @@ final class FinanceController
     }
 
     /** Orders completed (shipped / delivered) with their value and what has been paid on them. */
-    public static function doneOrders(): array
+    /** Shipped / delivered orders; $assignedTo limits them to one person's leads. */
+    public static function doneOrders(?int $assignedTo = null): array
     {
         return Db::all("SELECT l.id, l.lead_no, c.name AS customer_name, l.status, l.total_amount, l.closed_at,
                                COALESCE(dn.done_at, l.updated_at) AS done_at, COALESCE(pp.paid, 0) AS paid
                           FROM leads l JOIN customers c ON c.id = l.customer_id
                      LEFT JOIN (SELECT lead_id, MAX(completed_at) AS done_at FROM lead_stages WHERE status = 'done' GROUP BY lead_id) dn ON dn.lead_id = l.id
                      LEFT JOIN (SELECT lead_id, SUM(amount) AS paid FROM lead_payments GROUP BY lead_id) pp ON pp.lead_id = l.id
-                         WHERE l.deleted_at IS NULL AND l.status IN ('shipped', 'delivered')");
+                         WHERE l.deleted_at IS NULL AND l.status IN ('shipped', 'delivered')" . ($assignedTo !== null ? ' AND l.assigned_to = ' . $assignedTo : ''));
     }
 
     public static function build(string $group, int $n): array

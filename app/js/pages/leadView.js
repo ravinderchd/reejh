@@ -53,7 +53,7 @@ export async function render(ctx) {
     </section>
 
     <section class="panel">
-      <h3>Production <small>${closed ? esc(L.status) : 'tap a stage to update'}</small></h3>
+      <h3>Production <small>${closed ? esc(L.status) : 'tap a stage to update'}</small> ${ckSummary()}</h3>
       <div class="tracker">${L.stages.map((s, i) => `
         <div class="st ${s.status === 'done' ? 'done' : s.status === 'skipped' ? 'skipped' : ''} ${cur && +cur.stage_id === +s.stage_id && !closed ? 'now' : ''} ${s.status === 'in_progress' ? 'prog' : ''}" data-stage="${s.stage_id}">
           <div class="c">${s.status === 'done' ? '✓' : s.status === 'skipped' ? '–' : i + 1}</div>${esc(s.name)}
@@ -185,6 +185,34 @@ export async function render(ctx) {
   };
 
   // ---------------------------------------------------------------- tab bodies
+  // ---------------------------------------------------------------- "Checked" ticks on notes, measurements and colours
+  const checks = () => L.checks || [];
+  const ckFor = (ref) => checks().find(c => (c.refs || []).includes(ref));
+  const canTick = () => L.can.update && !L.deleted_at && L.status !== 'cancelled';
+  const tick = (ref) => {
+    const c = ckFor(ref);
+    if (!c) return '';
+    const who = c.checked ? `${c.by ? esc(c.by) + ' · ' : ''}${fmt.short(c.at)}` : `needed before ${esc(c.stage || 'the next stage')}`;
+    return `<label class="ck-tick ${c.checked ? 'on' : ''}" title="${c.checked ? 'Checked by ' + esc(c.by || '—') + ' on ' + fmt.dt(c.at) : 'Tick after you have read this carefully'}">
+      <input type="checkbox" data-ck="${esc(c.key)}" ${c.checked ? 'checked' : ''} ${canTick() ? '' : 'disabled'}>
+      <span>${c.checked ? 'Checked' : 'Mark checked'}</span><small>${who}</small></label>`;
+  };
+  const ckSummary = () => {
+    const all = checks(), n = all.filter(c => c.checked).length;
+    if (!all.length) return '';
+    return `<span class="ck-sum ${n === all.length ? 'ok' : ''}" id="cksum">☑ ${n} of ${all.length} notes checked</span>`;
+  };
+  const wireTicks = (box) => $$('[data-ck]', box).forEach(inp => inp.onchange = async () => {
+    const on = inp.checked;
+    inp.disabled = true;
+    try {
+      const r = await put(`/leads/${L.id}/checks`, { keys: [inp.dataset.ck], checked: on });
+      L.checks = r.checks;
+      drawTab();
+      const sum = $('#cksum'); if (sum) sum.outerHTML = ckSummary();
+    } catch (e) { inp.checked = !on; inp.disabled = false; }
+  });
+
   const drawTab = () => {
     const box = $('#tabbody');
     if (tab === 'order') {
@@ -204,8 +232,8 @@ export async function render(ctx) {
         ${'payments' in L ? kv('Advance', +L.advance ? `${fmt.money(L.advance)} · ${L.advance_method === 'online' ? 'Online' : 'Cash'}` : '') + kv('Received so far', fmt.money(L.paid)) + kv('Balance', L.balance == null ? '' : +L.balance > 0 ? `<span style="color:var(--red)">${fmt.money(L.balance)}</span>` : 'Paid ✓') : ''}
         ${kv('Created', `${fmt.dt(L.created_at)}${L.created_by_name ? ' · ' + esc(L.created_by_name) : ''}`)}
       </div>
-      ${L.description ? `<div style="margin-top:16px"><div class="eyebrow" style="margin-bottom:6px">Order description</div><div class="spec">${esc(L.description)}</div></div>` : ''}
-      ${L.notes ? `<div style="margin-top:12px"><div class="eyebrow" style="margin-bottom:6px">Notes</div><div class="spec">${esc(L.notes)}</div></div>` : ''}`;
+      ${L.description ? `<div style="margin-top:16px"><div class="ck-head"><div class="eyebrow">Order description</div>${tick('order.description')}</div><div class="spec">${esc(L.description)}</div></div>` : ''}
+      ${L.notes ? `<div style="margin-top:12px"><div class="ck-head"><div class="eyebrow">Notes</div>${tick('order.notes')}</div><div class="spec">${esc(L.notes)}</div></div>` : ''}`;
     }
     if (tab === 'meas') {
       const any = Object.keys(L.measurements).length;
@@ -214,16 +242,16 @@ export async function render(ctx) {
           const fields = store.meta.fields.filter(f => f.section === sec && L.measurements[f.id] !== undefined);
           if (!fields.length) return '';
           const shortF = fields.filter(f => f.input_type !== 'longtext'), longF = fields.filter(f => f.input_type === 'longtext');
-          return `<h4 class="serif" style="font-size:20px;color:var(--crimson);margin:6px 0 10px">${label}</h4>
+          return `<div class="ck-head" style="margin:6px 0 10px"><h4 class="serif" style="font-size:20px;color:var(--crimson);margin:0">${label}</h4>${shortF.length ? tick('meas.' + sec) : ''}</div>
             <div class="mgrid">${shortF.map(f => mCard(f, L.measurements[f.id])).join('')}</div>
-            ${longF.map(f => `<div style="margin-top:12px"><div class="eyebrow" style="margin-bottom:6px">${esc(f.label)}</div><div class="spec">${esc(L.measurements[f.id])}</div></div>`).join('')}
+            ${longF.map(f => `<div style="margin-top:12px"><div class="ck-head"><div class="eyebrow">${esc(f.label)}</div>${tick('mf.' + f.id)}</div><div class="spec">${esc(L.measurements[f.id])}</div></div>`).join('')}
             <div style="height:16px"></div>`;
         }).join('');
       stagger(box, '.mf');
     }
     if (tab === 'colors') {
-      box.innerHTML = L.colors.length ? `<div class="colors">${L.colors.map(c => `<div class="col"><i style="background:${colorFor(/^#[0-9a-f]{3,6}$/i.test(c.color_code || '') ? c.color_code : c.color_name || c.description)}"></i>
-          <span><b>${PIECE[c.piece]}</b> · ${esc(c.color_name || '')} ${c.color_code ? '<span class="muted">' + esc(c.color_code) + '</span>' : ''}${c.description ? `<span class="sub-line">${esc(c.description)}</span>` : ''}</span></div>`).join('')}</div>`
+      box.innerHTML = L.colors.length ? `<div class="colors">${L.colors.map((c, ci) => `<div class="col ck-col"><i style="background:${colorFor(/^#[0-9a-f]{3,6}$/i.test(c.color_code || '') ? c.color_code : c.color_name || c.description)}"></i>
+          <span><b>${PIECE[c.piece]}</b> · ${esc(c.color_name || '')} ${c.color_code ? '<span class="muted">' + esc(c.color_code) + '</span>' : ''}${c.description ? `<span class="sub-line">${esc(c.description)}</span>` : ''}</span>${tick('colour.' + ci)}</div>`).join('')}</div>`
         : empty('No colours recorded', '', L.can.update ? `<a class="btn" href="#/leads/${L.id}/edit">Add colours</a>` : '');
     }
     if (tab === 'design') {
@@ -247,7 +275,7 @@ export async function render(ctx) {
               ${!list.length && !edit ? '<p class="hint">No photo yet</p>' : ''}</div>`;
           }).join('')}</div>
         </div>
-        ${entries.length ? `<div class="g2e" style="margin-top:18px">${entries.map(([k, l]) => `<div><div class="eyebrow" style="margin-bottom:6px">${l}</div><div class="spec">${esc(L.design[k])}</div></div>`).join('')}</div>`
+        ${entries.length ? `<div class="g2e" style="margin-top:18px">${entries.map(([k, l]) => `<div><div class="ck-head"><div class="eyebrow">${l}</div>${tick('design.' + k)}</div><div class="spec">${esc(L.design[k])}</div></div>`).join('')}</div>`
         : empty('No design notes yet', '', edit ? `<a class="btn" href="#/leads/${L.id}/edit">Add design notes</a>` : '')}`;
       wireGallery(box);
       $$('[data-addk]', box).forEach(lbl => {
@@ -257,6 +285,7 @@ export async function render(ctx) {
     }
     if (tab === 'materials') drawMaterials(box);
     if (tab === 'photos') drawPhotos(box);
+    wireTicks(box);
     if (tab === 'history') {
       box.innerHTML = L.history.length ? `<div class="timeline">${L.history.map(h => `<div class="tl"><b>${esc(h.summary || h.action)}</b><small>${fmt.dt(h.created_at)} · ${esc(h.user_name || 'System')}</small></div>`).join('')}</div>` : empty('No history yet');
       stagger(box, '.tl');
@@ -446,7 +475,6 @@ export async function render(ctx) {
   const stageModal = (stageId, quickDone = false) => {
     const s = L.stages.find(x => +x.stage_id === +stageId);
     if (!L.can.update || L.deleted_at || ['cancelled', 'delivered'].includes(L.status)) return;
-    if (quickDone && !s.has_tracking) return saveStage(stageId, { status: 'done' }, $(`[data-next="${stageId}"]`));
     const isClosed = ['done', 'skipped'].includes(s.status);
     const md = modal({
       title: s.name,
@@ -462,7 +490,9 @@ export async function render(ctx) {
         ${wouldShip(stageId, 'done') && can('leads.view_amount') && L.balance != null ? (dueNow()
           ? `<div class="pay-check due">⚠ Payment not clear — <b>${fmt.money(dueNow())}</b> still due <button type="button" class="btn sm" data-gopay style="margin-left:auto">Add payment</button></div>`
           : '<div class="pay-check ok">✓ Payment clear — ready to ship</div>') : ''}
+        <div id="ckbox"></div>
         <div class="fld"><label>Note</label><textarea class="inp" name="note" rows="2">${esc(s.note)}</textarea></div>
+        ${s.verified_at ? `<p class="hint">✓ Notes verified ${fmt.dt(s.verified_at)}${s.verified_by_name ? ' by ' + esc(s.verified_by_name) : ''}</p>` : ''}
         ${s.completed_at ? `<p class="hint">Last updated ${fmt.dt(s.updated_at)} by ${esc(s.updated_by_name || '—')}</p>` : ''}
       </form>`,
       foot: `${isClosed && can('leads.undo_stage') && !quickDone ? '<button class="btn danger" data-undo-this style="margin-right:auto">↶ Undo this stage</button>' : ''}<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Save</button>`,
@@ -470,10 +500,43 @@ export async function render(ctx) {
         let status = quickDone ? 'done' : s.status;
         $('[data-undo-this]', el)?.addEventListener('click', async (e) => { if (await undoStage(stageId, e.currentTarget)) close(); });
         $('[data-gopay]', el)?.addEventListener('click', () => { close(); addPayment(); });
-        $$('#stseg button', el).forEach(b => b.onclick = () => { status = b.dataset.v; $$('#stseg button', el).forEach(x => x.classList.toggle('on', x === b)); });
+        // moving forward (done / skip) needs the ticks; Final Check needs every note and one more tick
+        const isFinal = s.code === 'final_check';
+        const ticked = new Set();
+        const need = () => (status === 'done' ? checks().filter(c => !c.checked && (isFinal || +c.sort <= +s.sort)) : []);
+        const drawChecks = () => {
+          const box = $('#ckbox', el);
+          const forward = ['done', 'skipped'].includes(status) && !isClosed;
+          if (!forward) { box.innerHTML = ''; return; }
+          const list = need();
+          const mine = checks().filter(c => isFinal || +c.sort <= +s.sort);
+          box.innerHTML = `<div class="ck-panel">
+            ${status === 'done' && mine.length ? `<div class="eyebrow">${isFinal ? 'Every note on this order' : 'Notes this stage needs'} · ${mine.length - list.length} of ${mine.length} checked</div>` : ''}
+            ${list.map(c => `<label class="ck-item"><input type="checkbox" data-need="${esc(c.key)}" ${ticked.has(c.key) ? 'checked' : ''}>
+              <span><b>${esc(c.label)}</b><small>${esc(c.text)}</small></span></label>`).join('')}
+            <label class="ck-item must"><input type="checkbox" data-verify ${box.dataset.v ? 'checked' : ''}><span><b>I have verified and checked all the comments / notes</b></span></label>
+            ${isFinal && status === 'done' ? `<label class="ck-item must"><input type="checkbox" data-final ${box.dataset.f ? 'checked' : ''}><span><b>I have carefully checked every detail</b><small>Measurements, colours, design, fabric, lace and finishing — against what the customer asked for</small></span></label>` : ''}
+          </div>`;
+          $$('[data-need]', box).forEach(i => i.onchange = () => { i.checked ? ticked.add(i.dataset.need) : ticked.delete(i.dataset.need); gate(); });
+          $('[data-verify]', box).onchange = (e) => { box.dataset.v = e.target.checked ? '1' : ''; gate(); };
+          $('[data-final]', box)?.addEventListener('change', (e) => { box.dataset.f = e.target.checked ? '1' : ''; gate(); });
+          gate();
+        };
+        const gate = () => {
+          const box = $('#ckbox', el), btn = $('[data-save]', el);
+          const forward = ['done', 'skipped'].includes(status) && !isClosed;
+          const ok = !forward || (need().every(c => ticked.has(c.key)) && box.dataset.v && (!(isFinal && status === 'done') || box.dataset.f));
+          btn.disabled = !ok;
+          btn.title = ok ? '' : 'Tick every box above first';
+        };
+        $$('#stseg button', el).forEach(b => b.onclick = () => { status = b.dataset.v; $$('#stseg button', el).forEach(x => x.classList.toggle('on', x === b)); drawChecks(); });
+        drawChecks();
         $('[data-save]', el).onclick = async (e) => {
           const v = Object.fromEntries(new FormData($('#stf', el)));
-          if (await saveStage(stageId, { ...v, status }, e.currentTarget)) close();
+          const box = $('#ckbox', el);
+          const extra = ['done', 'skipped'].includes(status) && !isClosed
+            ? { verified: !!box.dataset.v, final_verified: !!box.dataset.f, checks: [...ticked] } : {};
+          if (await saveStage(stageId, { ...v, status, ...extra }, e.currentTarget)) close();
         };
       },
     });

@@ -17,8 +17,8 @@ final class SearchController
         $leads = Db::all(
             'SELECT id, lead_no, status, delivery_date, delivery_flag, customer_name, customer_phone, category, stage_name
                FROM v_leads
-              WHERE lead_no LIKE ? OR customer_name LIKE ? ' . ($digits !== '' && strlen($digits) >= 3 ? 'OR customer_phone LIKE ? ' : '') .
-                   ($lsNo !== null ? 'OR lead_no = ? ' : '') . '
+              WHERE ' . LeadAccess::sql('assigned_to') . ' AND (lead_no LIKE ? OR customer_name LIKE ? ' . ($digits !== '' && strlen($digits) >= 3 ? 'OR customer_phone LIKE ? ' : '') .
+                   ($lsNo !== null ? 'OR lead_no = ? ' : '') . ')
               ORDER BY (lead_no = ?) DESC, id DESC LIMIT 8',
             array_values(array_filter([
                 $like, $like,
@@ -28,9 +28,9 @@ final class SearchController
             ], static fn($v) => $v !== null)));
 
         $customers = Auth::can('customers.view') ? Db::all(
-            'SELECT c.id, c.name, c.phone, c.city, (SELECT COUNT(*) FROM leads l WHERE l.customer_id = c.id AND l.deleted_at IS NULL) AS orders
+            'SELECT c.id, c.name, c.phone, c.city, (SELECT COUNT(*) FROM leads l WHERE l.customer_id = c.id AND l.deleted_at IS NULL AND ' . LeadAccess::sql('l.assigned_to') . ') AS orders
                FROM customers c
-              WHERE c.deleted_at IS NULL AND (c.name LIKE ? ' . ($digits !== '' && strlen($digits) >= 3 ? 'OR c.phone LIKE ?' : '') . ')
+              WHERE c.deleted_at IS NULL AND ' . LeadAccess::customerSql('c.id') . ' AND (c.name LIKE ? ' . ($digits !== '' && strlen($digits) >= 3 ? 'OR c.phone LIKE ?' : '') . ')
               ORDER BY c.name LIMIT 6',
             ($digits !== '' && strlen($digits) >= 3) ? [$like, "%$digits%"] : [$like]) : [];
 

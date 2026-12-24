@@ -11,7 +11,7 @@ final class AlertController
     public static function hours(): int { return max(1, (int) Db::setting('stage_alert_hours', '24')); }
 
     /** Open orders whose last step movement is older than the alert window, oldest first. */
-    public static function stuck(int $limit = 200): array
+    public static function stuck(int $limit = 200, ?int $assignedTo = null): array
     {
         $cutoff = date('Y-m-d H:i:s', time() - self::hours() * 3600);
         $rows = Db::all("SELECT * FROM (
@@ -22,7 +22,7 @@ final class AlertController
                   JOIN lead_stages ls ON ls.lead_id = v.id AND ls.stage_id = v.stage_id
              LEFT JOIN (SELECT lead_id, MAX(COALESCE(completed_at, started_at, updated_at)) AS last_move
                           FROM lead_stages WHERE status <> 'pending' GROUP BY lead_id) mv ON mv.lead_id = v.id
-                 WHERE v.status IN ('confirmed', 'in_production', 'ready')
+                 WHERE v.status IN ('confirmed', 'in_production', 'ready')" . ($assignedTo !== null ? ' AND v.assigned_to = ' . $assignedTo : '') . "
             ) x WHERE x.since < ? ORDER BY x.since, x.id LIMIT " . max(1, $limit), [$cutoff]);
         $now = time();
         foreach ($rows as &$r) $r['hours'] = (int) floor(($now - strtotime((string) $r['since'])) / 3600);

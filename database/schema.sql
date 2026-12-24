@@ -240,11 +240,25 @@ CREATE TABLE lead_stages (
   courier      VARCHAR(80)  NULL,
   note         VARCHAR(500) NULL,
   alert_sent_at DATETIME   NULL,                    -- step alert emailed (stuck for N hours)
+  verified_by  INT UNSIGNED NULL,                    -- ticked "verified all comments / notes" when completing
+  verified_at  DATETIME     NULL,
   updated_by   INT UNSIGNED NULL,
   updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_lead_stage (lead_id, stage_id),
   CONSTRAINT fk_ls_lead  FOREIGN KEY (lead_id)  REFERENCES leads(id)  ON DELETE CASCADE,
   CONSTRAINT fk_ls_stage FOREIGN KEY (stage_id) REFERENCES stages(id)
+) ENGINE=InnoDB;
+
+-- "Checked" ticks on a lead's notes, measurements and colours (item_key carries a hash of the text,
+-- so editing the text clears the tick)
+DROP TABLE IF EXISTS lead_checks;
+CREATE TABLE lead_checks (
+  lead_id    INT UNSIGNED NOT NULL,
+  item_key   VARCHAR(80)  NOT NULL,
+  checked_by INT UNSIGNED NULL,
+  checked_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (lead_id, item_key),
+  CONSTRAINT fk_lck_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 DROP TABLE IF EXISTS lead_measurements;

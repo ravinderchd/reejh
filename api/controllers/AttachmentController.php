@@ -12,7 +12,8 @@ final class AttachmentController
     public static function upload(int $leadId): array
     {
         Auth::need('leads.update');
-        $lead = Db::one('SELECT lead_no FROM leads WHERE id = ? AND deleted_at IS NULL', [$leadId]) ?? Http::fail(404, 'Lead not found');
+        $lead = Db::one('SELECT lead_no, assigned_to FROM leads WHERE id = ? AND deleted_at IS NULL', [$leadId]) ?? Http::fail(404, 'Lead not found');
+        LeadAccess::guard($lead);
         $f = $_FILES['file'] ?? null;
         if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) Http::fail(422, 'Please choose a file to upload');
         $max = (int) Env::get('UPLOAD_MAX_MB', '8') * 1024 * 1024;
@@ -43,7 +44,9 @@ final class AttachmentController
         $set = [];
         if (array_key_exists('kind', $in)) $set['kind'] = self::kind($in['kind']);
         if (array_key_exists('caption', $in)) $set['caption'] = mb_substr(trim((string) $in['caption']), 0, 255) ?: null;
-        $a = Db::one('SELECT a.* FROM lead_attachments a JOIN leads l ON l.id = a.lead_id WHERE a.id = ? AND l.deleted_at IS NULL', [$id]) ?? Http::fail(404, 'File not found');
+        $a = Db::one('SELECT a.*, l.assigned_to FROM lead_attachments a JOIN leads l ON l.id = a.lead_id WHERE a.id = ? AND l.deleted_at IS NULL', [$id]) ?? Http::fail(404, 'File not found');
+        LeadAccess::guard($a);
+        unset($a['assigned_to']);
         if ($set) {
             Db::q('UPDATE lead_attachments SET ' . implode(', ', array_map(fn ($k) => "$k = ?", array_keys($set))) . ' WHERE id = ?', [...array_values($set), $id]);
             $what = isset($set['kind']) && $set['kind'] !== $a['kind'] ? 'marked as ' . strtolower(self::KINDS[$set['kind']]) : 'caption updated';
@@ -62,7 +65,8 @@ final class AttachmentController
     public static function show(int $id): never
     {
         Auth::need('leads.view');
-        $a = Db::one('SELECT a.* FROM lead_attachments a JOIN leads l ON l.id = a.lead_id WHERE a.id = ?', [$id]) ?? Http::fail(404, 'File not found');
+        $a = Db::one('SELECT a.*, l.assigned_to FROM lead_attachments a JOIN leads l ON l.id = a.lead_id WHERE a.id = ?', [$id]) ?? Http::fail(404, 'File not found');
+        LeadAccess::guard($a);
         FileStore::send($a['file_path'], (string) $a['mime'], (string) ($a['original_name'] ?? 'file'));
     }
 
@@ -70,6 +74,7 @@ final class AttachmentController
     {
         Auth::need('leads.update');
         $a = Db::one('SELECT * FROM lead_attachments WHERE id = ?', [$id]) ?? Http::fail(404, 'File not found');
+        LeadAccess::guardId((int) $a['lead_id']);
         Db::q('DELETE FROM lead_attachments WHERE id = ?', [$id]);
         FileStore::delete($a['file_path']);
         Audit::log('lead', (int) $a['lead_id'], 'update', "Removed photo/file: {$a['original_name']}");

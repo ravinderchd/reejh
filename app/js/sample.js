@@ -185,7 +185,7 @@ export async function runSample(mode, env) {
     step('Customers and leads');
     const doStages = async (L, upto, dates = {}) => {
       for (const [i, s] of L.stages.slice(0, upto).entries()) {
-        const body = { status: 'done', date: dates[i + 1] || day(-1) };
+        const body = { status: 'done', date: dates[i + 1] || day(-1), verified: true, final_verified: true, checks: (L.checks || []).map(c => c.key) };
         if (+s.has_tracking) Object.assign(body, { tracking_no: 'DTDC' + (7740000 + L.id), courier: 'DTDC' });
         L = await api('PUT', `/leads/${L.id}/stages/${s.stage_id}`, body) || L;
       }
@@ -219,7 +219,7 @@ export async function runSample(mode, env) {
       await api('POST', `/leads/${L1.id}/materials`, { material_id: items.lining?.id, qty: 5, purpose: 'lining', piece: 'bottom', action: 'use' });
       L1 = await doStages(L1, 6, { 1: day(-35), 2: day(-30), 3: day(-20), 4: day(-14), 5: day(-9), 6: day(-7) });
       // shipping is held while the balance is unpaid
-      const ship = L1.stages[6], shipBody = { status: 'done', date: day(-6), tracking_no: 'DTDC' + (7740000 + L1.id), courier: 'DTDC' };
+      const ship = L1.stages[6], shipBody = { status: 'done', verified: true, date: day(-6), tracking_no: 'DTDC' + (7740000 + L1.id), courier: 'DTDC' };
       const held = ship && await api('PUT', `/leads/${L1.id}/stages/${ship.stage_id}`, shipBody, { expectFail: true });
       if (ship && !held) okLine('shipping was held while ₹23,500 was still due (as it should be)');
       L1 = await api('POST', `/leads/${L1.id}/payments`, { amount: 23500, method: 'cash', kind: 'final', paid_on: day(-6), note: 'Balance paid before dispatch' }) || L1;

@@ -20,7 +20,7 @@ final class LeadController
         Auth::need('leads.view');
         [$page, $per, $offset] = Http::page(25);
         $days = max(1, (int) Db::setting('delivery_alert_days', '3'));
-        $w = ['1=1']; $p = [];
+        $w = [LeadAccess::sql('v.assigned_to')]; $p = [];
 
         foreach (['stage' => 'v.stage_id', 'category' => 'v_cat_id', 'assigned' => 'v.assigned_to', 'customer' => 'v.customer_id'] as $q => $col) {
             $val = Http::query($q, '');
@@ -111,12 +111,15 @@ final class LeadController
                    LEFT JOIN leads src ON src.id = l.copied_from_lead_id
                        WHERE l.id = ?', [$id]) ?? Http::fail(404, 'Lead not found');
         if ($l['deleted_at'] && !Auth::can('records.restore')) Http::fail(404, 'Lead not found');
+        LeadAccess::guard($l);
         if (Auth::can('leads.view_amount')) $l = FinanceController::attach($l);
         else unset($l['total_amount'], $l['closed_at'], $l['closed_by']);
 
         $l['stages'] = Db::all('SELECT ls.stage_id, s.code, s.name, s.sort, s.has_tracking, s.color, ls.status,
-                                       ls.started_at, ls.completed_at, ls.tracking_no, ls.courier, ls.note, u.name AS updated_by_name, ls.updated_at
+                                       ls.started_at, ls.completed_at, ls.tracking_no, ls.courier, ls.note, u.name AS updated_by_name, ls.updated_at,
+                                       ls.verified_at, vu.name AS verified_by_name
                                   FROM lead_stages ls JOIN stages s ON s.id = ls.stage_id LEFT JOIN users u ON u.id = ls.updated_by
+                             LEFT JOIN users vu ON vu.id = ls.verified_by
                                  WHERE ls.lead_id = ? ORDER BY s.sort', [$id]);
         $l['measurements'] = (object) array_column(Db::all('SELECT field_id, value FROM lead_measurements WHERE lead_id = ?', [$id]), 'value', 'field_id');
         $l['colors'] = Db::all('SELECT piece, color_name, color_code, description FROM lead_colors WHERE lead_id = ? ORDER BY sort, id', [$id]);
@@ -128,6 +131,7 @@ final class LeadController
         $l['history'] = Db::all('SELECT a.action, a.summary, a.created_at, u.name AS user_name
                                    FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
                                   WHERE a.entity = ? AND a.entity_id = ? ORDER BY a.id DESC LIMIT 60', ['lead', $id]);
+        $l['checks'] = Checks::items($id, $l);
         $l['can'] = [
             'update' => Auth::can('leads.update'), 'delete' => Auth::can('leads.delete'), 'reuse' => Auth::can('leads.reuse'),
             'stock'  => Auth::can('stock.use'), 'print' => Auth::can('leads.print'),
@@ -146,6 +150,7 @@ final class LeadController
         $id = Db::tx(static function () use ($b) {
             $row = self::leadRow($b);
             $row['customer_id'] = self::resolveCustomer($b);
+            if (($me = LeadAccess::onlyMine()) !== null) $row['assigned_to'] = $me;
             Http::required($row, ['collection_id', 'category_id']);
             self::validateRefs($row);
             $row['status'] = !empty($row['order_date']) ? 'confirmed' : 'enquiry';
@@ -169,6 +174,7 @@ final class LeadController
             $old = self::lockLead($id);
             $row = self::leadRow($b);
             if (isset($b['customer']) || isset($b['customer_id'])) $row['customer_id'] = self::resolveCustomer($b);
+            if (LeadAccess::onlyMine() !== null) unset($row['assigned_to']);
             self::validateRefs($row + $old);
             if (!empty($row['order_date']) && $old['status'] === 'enquiry') $row['status'] = 'confirmed';
             $row['updated_by'] = Auth::id();
@@ -212,10 +218,11 @@ final class LeadController
         Auth::need('leads.reuse');
         $newId = Db::tx(static function () use ($id) {
             $src = Db::one('SELECT * FROM leads WHERE id = ? AND deleted_at IS NULL', [$id]) ?? Http::fail(404, 'Lead not found');
+            LeadAccess::guard($src);
             $newId = Db::insert('leads', [
                 'customer_id' => $src['customer_id'], 'collection_id' => $src['collection_id'], 'category_id' => $src['category_id'],
                 'custom_type' => $src['custom_type'], 'package_items' => $src['package_items'], 'description' => $src['description'],
-                'shipping_city' => $src['shipping_city'], 'assigned_to' => $src['assigned_to'],
+                'shipping_city' => $src['shipping_city'], 'assigned_to' => LeadAccess::onlyMine() ?? $src['assigned_to'],
                 'enquiry_date' => date('Y-m-d'), 'status' => 'enquiry', 'copied_from_lead_id' => $id,
                 'created_by' => Auth::id(), 'updated_by' => Auth::id(),
             ]);
@@ -237,6 +244,7 @@ final class LeadController
         $status = (string) (Http::body()['status'] ?? '');
         if (!in_array($status, ['enquiry', 'confirmed', 'delivered', 'cancelled', 'reopen'], true)) Http::fail(422, 'Unknown status');
         if ($status === 'cancelled') Auth::need('leads.delete');
+        LeadAccess::guardId($id);
         // payment check first (read-only, before the lead is locked)
         $dueNote = ($status === 'delivered' && Db::val('SELECT status FROM leads WHERE id = ?', [$id]) !== 'delivered')
             ? (FinanceController::guardDue($id, Http::body(), 'mark it delivered') ?? '') : '';
@@ -282,6 +290,29 @@ final class LeadController
             $undo = $wasClosed && in_array($status, ['pending', 'in_progress'], true);
             if ($undo) Auth::need('leads.undo_stage');
 
+            // Moving forward needs the "verified all comments / notes" tick, and every checklist item that this
+            // stage (or an earlier one) needs; Final Check needs every item and "carefully checked every detail".
+            $verified = null;
+            if (in_array($status, ['done', 'skipped'], true) && !$wasClosed) {
+                $lead = self::get($id);
+                if (!empty($b['checks']) && is_array($b['checks'])) Checks::set($id, $lead['checks'], $b['checks'], true);
+                $items = Checks::items($id, $lead);
+                $final = $st['code'] === 'final_check';
+                $sort = (int) Db::val('SELECT sort FROM stages WHERE id = ?', [$stageId]);
+                $pending = $status === 'done' ? Checks::pendingFor($items, $sort, $final) : [];
+                $missing = [];
+                if (empty($b['verified'])) $missing[] = 'I have verified and checked all the comments / notes';
+                if ($final && $status === 'done' && empty($b['final_verified'])) $missing[] = 'I have carefully checked every detail';
+                if ($pending || $missing) {
+                    $names = array_map(static fn($i) => $i['label'], $pending);
+                    Http::fail(409, $pending
+                        ? 'Tick these as checked first: ' . implode(', ', array_slice($names, 0, 6)) . (count($names) > 6 ? ' and ' . (count($names) - 6) . ' more' : '')
+                        : 'Please tick “' . $missing[0] . '” first',
+                        ['code' => 'CHECKS_PENDING', 'pending' => array_column($pending, 'key'), 'missing' => $missing]);
+                }
+                $verified = date('Y-m-d H:i:s');
+            }
+
             $when = isset($b['date']) ? Http::date($b['date'], 'date') . ' ' . date('H:i:s') : date('Y-m-d H:i:s');
             $row = ['status' => $status, 'note' => $b['note'] ?? $st['note'], 'updated_by' => Auth::id()];
             if ($st['has_tracking']) {
@@ -292,6 +323,8 @@ final class LeadController
             if ($status === 'in_progress' || $status === 'done') $row['started_at'] = $st['started_at'] ?? $when;
             $row['completed_at'] = $status === 'done' ? $when : null;
             if ($status === 'pending') $row['started_at'] = null;
+            if ($verified) { $row['verified_by'] = Auth::id(); $row['verified_at'] = $verified; }
+            elseif ($undo) { $row['verified_by'] = null; $row['verified_at'] = null; }
             Db::update('lead_stages', $row, 'lead_id = ? AND stage_id = ?', [$id, $stageId]);
 
             // Reserved fabric/lace becomes "used" when the configured stage is completed
@@ -305,9 +338,28 @@ final class LeadController
             }
             $label = $undo ? 'undone (back to ' . str_replace('_', ' ', $status) . ')'
                 : ['pending' => 'reset', 'in_progress' => 'started', 'done' => 'completed', 'skipped' => 'skipped'][$status];
+            if ($verified) $label .= ' · notes verified' . ($st['code'] === 'final_check' && $status === 'done' ? ', every detail checked' : '');
             Audit::log('lead', $id, 'update', "Stage \"{$st['name']}\" $label" . (!empty($row['tracking_no']) && $status === 'done' ? " · tracking {$row['tracking_no']}" : '') . $dueNote);
         });
         return self::get($id);
+    }
+
+    /** Tick / untick "Checked" on notes, measurements and colours: {keys: [...], checked: true|false} (or {key}). */
+    public static function checks(int $id): array
+    {
+        Auth::need('leads.update');
+        $b = Http::body();
+        $keys = isset($b['keys']) && is_array($b['keys']) ? $b['keys'] : (isset($b['key']) ? [$b['key']] : []);
+        if (!$keys) Http::fail(422, 'Nothing to tick');
+        $checked = !array_key_exists('checked', $b) || !empty($b['checked']);
+        Db::tx(static function () use ($id, $keys, $checked) {
+            $l = self::lockLead($id);
+            if (in_array($l['status'], ['cancelled'], true)) Http::fail(409, 'This order is cancelled. Reopen it first.');
+            $done = Checks::set($id, Checks::items($id, self::get($id)), $keys, $checked);
+            if ($done) Audit::log('lead', $id, 'update', ($checked ? 'Checked: ' : 'Unticked: ') . implode(', ', $done));
+        });
+        $l = self::get($id);
+        return ['checks' => $l['checks']];
     }
 
     /** Work out current stage + status from the stage rows. */
@@ -430,7 +482,9 @@ final class LeadController
 
     private static function lockLead(int $id): array
     {
-        return Db::one('SELECT * FROM leads WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [$id]) ?? Http::fail(404, 'Lead not found');
+        $l = Db::one('SELECT * FROM leads WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [$id]) ?? Http::fail(404, 'Lead not found');
+        LeadAccess::guard($l);
+        return $l;
     }
 
     private static function leadRow(array $b): array

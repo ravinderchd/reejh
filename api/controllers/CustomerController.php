@@ -19,7 +19,7 @@ final class CustomerController
         Auth::need('customers.view');
         [$page, $per, $offset] = Http::page();
         $q = Http::query('q', '');
-        $where = 'c.deleted_at IS NULL'; $p = [];
+        $where = 'c.deleted_at IS NULL AND ' . LeadAccess::customerSql('c.id'); $p = [];
         if ($q !== '') {
             $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $q) . '%';
             $where .= ' AND (c.name LIKE ? OR c.phone LIKE ? OR c.city LIKE ?)';
@@ -31,7 +31,7 @@ final class CustomerController
                                 COUNT(l.id) AS orders, MAX(l.created_at) AS last_order,
                                 SUM(CASE WHEN l.status NOT IN ('shipped','delivered','cancelled') THEN 1 ELSE 0 END) AS open_orders
                            FROM customers c
-                      LEFT JOIN leads l ON l.customer_id = c.id AND l.deleted_at IS NULL
+                      LEFT JOIN leads l ON l.customer_id = c.id AND l.deleted_at IS NULL AND " . LeadAccess::sql('l.assigned_to') . "
                           WHERE $where GROUP BY c.id ORDER BY COALESCE(MAX(l.created_at), c.created_at) DESC
                           LIMIT $per OFFSET $offset", $p);
         return ['rows' => $rows, 'total' => $total, 'page' => $page, 'per' => $per];
@@ -42,13 +42,14 @@ final class CustomerController
         Auth::need('customers.view');
         $c = Db::one('SELECT * FROM customers WHERE id = ?', [$id]) ?? Http::fail(404, 'Customer not found');
         if ($c['deleted_at'] && !Auth::can('records.restore')) Http::fail(404, 'Customer not found');
+        LeadAccess::guardCustomer($id);
         $c['leads'] = Db::all('SELECT l.id, l.lead_no, l.status, l.order_date, l.delivery_date, l.created_at, l.custom_type,
                                       pc.name AS category, co.code AS collection, s.name AS stage_name
                                  FROM leads l
                                  JOIN product_categories pc ON pc.id = l.category_id
                                  JOIN collections co ON co.id = l.collection_id
                             LEFT JOIN stages s ON s.id = l.current_stage_id
-                                WHERE l.customer_id = ? AND l.deleted_at IS NULL ORDER BY l.id DESC', [$id]);
+                                WHERE l.customer_id = ? AND l.deleted_at IS NULL AND ' . LeadAccess::sql('l.assigned_to') . ' ORDER BY l.id DESC', [$id]);
         return $c;
     }
 
@@ -81,6 +82,7 @@ final class CustomerController
     public static function update(int $id): array
     {
         Auth::need('customers.update');
+        LeadAccess::guardCustomer($id);
         Db::tx(static function () use ($id) {
             $old = Db::one('SELECT * FROM customers WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [$id]) ?? Http::fail(404, 'Customer not found');
             $row = Http::clean(Http::pick(Http::body(), self::FIELDS));
@@ -104,6 +106,7 @@ final class CustomerController
     public static function delete(int $id): array
     {
         Auth::need('customers.delete');
+        LeadAccess::guardCustomer($id);
         Db::tx(static function () use ($id) {
             $c = Db::one('SELECT name FROM customers WHERE id = ? AND deleted_at IS NULL', [$id]) ?? Http::fail(404, 'Customer not found');
             $open = (int) Db::val("SELECT COUNT(*) FROM leads WHERE customer_id = ? AND deleted_at IS NULL AND status NOT IN ('shipped','delivered','cancelled')", [$id]);

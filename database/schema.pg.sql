@@ -10,7 +10,7 @@ SET TIME ZONE 'Asia/Kolkata';
 
 DROP VIEW IF EXISTS v_leads, v_stock_daily_movement, v_stock_totals, v_low_stock, v_material_stock CASCADE;
 DROP TABLE IF EXISTS audit_log, notifications, stock_daily, stock_transactions, lead_materials, materials,
-  material_categories, lead_payments, lead_attachments, lead_design, lead_colors, lead_measurements, lead_stages,
+  material_categories, lead_payments, lead_attachments, lead_design, lead_colors, lead_measurements, lead_checks, lead_stages,
   leads, customers, measurement_fields, stages, product_categories, collections, counters, settings,
   refresh_tokens, user_permissions, users, role_permissions, permissions, roles CASCADE;
 
@@ -215,9 +215,21 @@ CREATE TABLE lead_stages (
   courier      VARCHAR(80)  NULL,
   note         VARCHAR(500) NULL,
   alert_sent_at TIMESTAMP(0) NULL,
+  verified_by  INTEGER      NULL,
+  verified_at  TIMESTAMP(0) NULL,
   updated_by   INTEGER      NULL,
   updated_at   TIMESTAMP(0) NOT NULL DEFAULT LOCALTIMESTAMP(0),
   CONSTRAINT uq_lead_stage UNIQUE (lead_id, stage_id)
+);
+
+-- "Checked" ticks on a lead's notes, measurements and colours (item_key carries a hash of the text,
+-- so editing the text clears the tick)
+CREATE TABLE lead_checks (
+  lead_id    INTEGER      NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+  item_key   VARCHAR(80)  NOT NULL,
+  checked_by INTEGER      NULL,
+  checked_at TIMESTAMP(0) NOT NULL DEFAULT LOCALTIMESTAMP(0),
+  PRIMARY KEY (lead_id, item_key)
 );
 
 CREATE TABLE lead_measurements (

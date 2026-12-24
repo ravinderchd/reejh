@@ -7,7 +7,8 @@ final class DashboardController
     {
         Auth::need('leads.view');
         $days = max(1, (int) Db::setting('delivery_alert_days', '3'));
-        $open = "l.deleted_at IS NULL AND l.status NOT IN ('shipped','delivered','cancelled')";
+        $mine = LeadAccess::sql('l.assigned_to');
+        $open = "l.deleted_at IS NULL AND l.status NOT IN ('shipped','delivered','cancelled') AND $mine";
 
         $n = static fn(string $cond) => "COALESCE(SUM(CASE WHEN $cond THEN 1 ELSE 0 END),0)";
         $counts = Db::one("SELECT
@@ -28,13 +29,13 @@ final class DashboardController
         $upcoming = Db::all("SELECT id, lead_no, customer_name, category, collection, delivery_date, stage_name, status,
                                     " . Db::daysBetween('delivery_date', 'CURDATE()') . " AS days_to_delivery
                                FROM v_leads
-                              WHERE status NOT IN ('shipped','delivered','cancelled') AND delivery_date IS NOT NULL
+                              WHERE status NOT IN ('shipped','delivered','cancelled') AND delivery_date IS NOT NULL AND " . LeadAccess::sql('assigned_to') . "
                               ORDER BY delivery_date, id LIMIT 8");
 
         $recent = Db::all("SELECT id, lead_no, customer_name, category, status, stage_name, created_at
-                             FROM v_leads ORDER BY id DESC LIMIT 6");
+                             FROM v_leads WHERE " . LeadAccess::sql('assigned_to') . " ORDER BY id DESC LIMIT 6");
 
-        $stuck = AlertController::stuck(30);
+        $stuck = AlertController::stuck(30, LeadAccess::onlyMine());
         $counts['stuck'] = count($stuck);
         $out = ['counts' => $counts, 'pipeline' => $pipeline, 'upcoming' => $upcoming, 'recent' => $recent, 'alert_days' => $days,
                 'stuck' => array_map(static fn($r) => array_diff_key($r, ['alert_sent_at' => 1]), $stuck), 'stuck_hours' => AlertController::hours()];
@@ -42,7 +43,7 @@ final class DashboardController
         // orders completed (shipped / delivered): counts for everyone, money for the Owner
         $done = ['week' => 0, 'month' => 0, 'year' => 0];
         $starts = ['week' => FinanceController::periodStart('week', date('Y-m-d')), 'month' => date('Y-m-01'), 'year' => date('Y-01-01')];
-        foreach (FinanceController::doneOrders() as $o) {
+        foreach (FinanceController::doneOrders(LeadAccess::onlyMine()) as $o) {
             foreach ($starts as $k => $from) if (substr((string) $o['done_at'], 0, 10) >= $from) $done[$k]++;
         }
         $out['done'] = $done;
