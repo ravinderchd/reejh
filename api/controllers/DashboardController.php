@@ -67,6 +67,10 @@ final class DashboardController
                     COALESCE(SUM(CASE WHEN txn_type IN ('USE','REMOVE','ADJUST_OUT') THEN qty END),0) AS qty_out
                   FROM stock_transactions WHERE txn_date = CURDATE() AND voided_at IS NULL");
         }
+        if (Auth::can('website.manage')) {
+            // website enquiries not looked at yet (0 until the website tables exist)
+            try { $out['new_enquiries'] = (int) Db::val("SELECT COUNT(*) FROM site_enquiries WHERE status = 'new'"); } catch (PDOException) { $out['new_enquiries'] = 0; }
+        }
         return $out;
     }
 }

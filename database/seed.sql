@@ -41,7 +41,8 @@ INSERT INTO permissions (code, module, name, sort) VALUES
  ('settings.manage',   'admin',     'Change system settings',                  61),
  ('audit.view',        'admin',     'View audit log',                          62),
  ('records.restore',   'admin',     'Restore deleted records',                 63),
- ('records.purge',     'admin',     'Permanently delete records',              64);
+ ('records.purge',     'admin',     'Permanently delete records',              64),
+ ('website.manage',    'website',   'Manage the public website (pictures, texts, gallery, enquiries)', 70);
 
 -- Owner: everything
 INSERT INTO role_permissions (role_id, permission_id) SELECT 1, id FROM permissions;

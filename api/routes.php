@@ -77,6 +77,22 @@ return [
     ['POST', '/measurement-fields',        [CatalogController::class, 'createField']],
     ['PUT',  '/measurement-fields/{id}',   [CatalogController::class, 'updateField']],
 
+    // public website (managed from the CRM): page data, pictures, enquiry form
+    ['GET',  '/public/site',              [WebsiteController::class, 'publicSite'], true],
+    ['GET',  '/public/img/{id}',          [WebsiteController::class, 'publicImg'], true],
+    ['GET',  '/public/photo/{id}',        [WebsiteController::class, 'publicPhoto'], true],
+    ['POST', '/public/enquiry',           [WebsiteController::class, 'enquiry'], true],
+    ['GET',    '/website',                  [WebsiteController::class, 'admin']],
+    ['PUT',    '/website/texts',            [WebsiteController::class, 'saveTexts']],
+    ['POST',   '/website/images',           [WebsiteController::class, 'uploadImage']],
+    ['DELETE', '/website/slot/{action}',    [WebsiteController::class, 'clearSlot']],
+    ['GET',    '/website/candidates',       [WebsiteController::class, 'candidates']],
+    ['POST',   '/website/gallery',          [WebsiteController::class, 'addGallery']],
+    ['PUT',    '/website/gallery/{id}',     [WebsiteController::class, 'updateGallery']],
+    ['DELETE', '/website/gallery/{id}',     [WebsiteController::class, 'deleteGallery']],
+    ['GET',    '/website/enquiries',        [WebsiteController::class, 'enquiries']],
+    ['PUT',    '/website/enquiries/{id}',   [WebsiteController::class, 'markEnquiry']],
+
     // admin
     ['GET',  '/users',                   [UserController::class, 'list']],
     ['POST', '/users',                   [UserController::class, 'create']],

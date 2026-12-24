@@ -43,6 +43,7 @@ New columns come as files in `database/migrations/` (one `.mysql.sql` and one `.
 - `2026-12-24-lead-checks` — "Checked" ticks on every note, measurement section and colour; each stage needs the "verified all comments / notes" tick (Final Check also "carefully checked every detail"). Adds the permission "See all leads" (Owner + Manager): everyone else only sees the leads and customers assigned to them. Safe to run twice (PostgreSQL).
 - `2026-12-24-lead-assign` — permission "Assign leads to a tailor / staff member" (Owner + Manager): only they choose who a lead is assigned to (lead page → 👤 Assign, or Edit). Safe to run twice (PostgreSQL).
 
+- `2026-12-25-website` — the public website managed from the CRM (left menu → **Website**): pictures, page text, contact info, the creations gallery (Owner approves each finished order) and the enquiry form (each enquiry becomes a lead). Adds the permission "Manage the public website" (Owner). Safe to run twice.
 In Supabase, paste the `.pg.sql` file into the SQL editor and run it (each is safe to run twice).
 
 ## Sample data (for trying things out)
@@ -84,3 +85,17 @@ The `baseline` tag marks the state before any code was written (docs, plan, outl
 
 Point the web root at `app/` and send `/api/*` to `api/index.php` (see `router.php` for the rules), keep `.env`
 outside the web root's reach, and make `uploads/` and `storage/logs/` writable. Use HTTPS.
+
+## Public website
+
+The website lives in `site/` and reads everything from the CRM (left menu → **Website**). It opens at `/crm/site/`.
+To show it at **reejhcloset.com/website** on Hostinger, create the folder `public_html/website` and in it a file
+`index.php` with this one line:
+
+```php
+<?php require dirname(__DIR__) . '/crm/site/index.php';
+```
+
+`site/assets/img/` holds the starting photos (free Pexels photos, plus two of our own). Each one is replaced as soon
+as the Owner uploads a picture for that place in Website → Pictures.
+

@@ -17,6 +17,8 @@ const NAV = [
   { label: 'Lace Stock', href: '#/stock/lace', match: /^\/stock\/lace/, icon: 'lace', perm: ['stock.view'] },
   { label: 'Reports', href: '#/reports', match: /^\/reports/, icon: 'reports', perm: ['reports.stock', 'reports.view'] },
   { g: 'Owner' },
+  { label: 'Website', href: '#/website/gallery', match: /^\/website/, icon: 'globe', perm: ['website.manage'], badge: 'web',
+    sub: [['Gallery', 'gallery'], ['Pictures', 'pictures'], ['Page text', 'texts'], ['Contact info', 'contact'], ['Enquiries', 'enquiries']] },
   { label: 'Payments & Finance', href: '#/finance/overview', match: /^\/finance/, icon: 'rupee', perm: ['finance.view'] },
   { label: 'Users & Access', href: '#/settings/users', match: /^\/settings\/(users|roles)/, icon: 'users', perm: ['users.manage'] },
   { label: 'Settings', href: '#/settings', match: /^\/settings(\/(categories|fields|materials|business|sample))?$/, icon: 'settings', perm: ['catalog.manage', 'settings.manage', 'materials.manage'] },
@@ -39,6 +41,7 @@ const ROUTES = [
   [/^\/finance$/, 'finance'],
   [/^\/finance\/overview$/, 'financeOverview'],
   [/^\/settings(?:\/(\w+))?$/, 'settings'],
+  [/^\/website(?:\/(\w+))?$/, 'website'],
   [/^\/audit$/, 'audit'],
   [/^\/trash$/, 'trash'],
   [/^\/password$/, 'password'],
@@ -110,7 +113,8 @@ function renderShell() {
     } else if (visible(n)) {
       items.push(`<a class="side-item" href="${n.href}" title="${esc(n.label)}" data-match="${n.match.source}">
         ${icon(n.icon)}<span class="lbl">${esc(n.label)}</span>
-        ${n.badge ? '<span class="badge" data-badge="open">0</span>' : ''}${n.ping ? '<span class="ping hidden" data-ping></span>' : ''}</a>`);
+        ${n.badge ? `<span class="badge${n.badge === 'open' ? '' : ' hidden'}" data-badge="${n.badge}">0</span>` : ''}${n.ping ? '<span class="ping hidden" data-ping></span>' : ''}${n.sub ? '<span class="caret" data-caret title="Show links">▾</span>' : ''}</a>`);
+      if (n.sub) items.push(`<div class="side-sub" data-sub="${n.match.source}">${n.sub.map(([l, k]) => `<a href="#/website/${k}" data-match="^/website/${k}$">${esc(l)}</a>`).join('')}</div>`);
     }
   }
   const tabs = [
@@ -164,7 +168,16 @@ function renderShell() {
   $('.scrim').onclick = () => document.body.classList.remove('drawer', 'expanded');
   $('[data-more]').onclick = () => document.body.classList.add('drawer');
   $('[data-signout]').onclick = signOut;
-  $('.side-nav').addEventListener('click', () => document.body.classList.remove('drawer', 'expanded'));
+  $('.side-nav').addEventListener('click', (e) => {
+    const caret = e.target.closest('[data-caret]');
+    if (caret) {   // open / close the sub-links without leaving the page
+      e.preventDefault();
+      caret.closest('.side-item').nextElementSibling?.classList.toggle('open');
+      setTimeout(placeInd, 320);
+      return;
+    }
+    document.body.classList.remove('drawer', 'expanded');
+  });
   setupSearch();
   setupBell();
   addEventListener('resize', debounce(placeInd, 150));
@@ -180,7 +193,8 @@ function placeInd() {
 }
 
 function setActive(path) {
-  $$('.side-item[data-match], .app-tabs a[data-match]').forEach(a => a.classList.toggle('on', new RegExp(a.dataset.match).test(path)));
+  $$('.side-item[data-match], .app-tabs a[data-match], .side-sub a[data-match]').forEach(a => a.classList.toggle('on', new RegExp(a.dataset.match).test(path)));
+  $$('.side-sub').forEach(d => { if (new RegExp(d.dataset.sub).test(path)) d.classList.add('open'); });
   requestAnimationFrame(placeInd);
 }
 
@@ -312,6 +326,8 @@ export async function refreshCounts() {
     for (const m of d.low_stock || []) {
       alerts.push({ href: `#/stock/${m.kind}?item=${m.id}`, html: `<span class="chip amber">Low</span><span style="flex:1">${esc(m.name)}${m.color ? ' · ' + esc(m.color) : ''}<span class="sub-line">${fmt.qty(m.available_stock, m.unit)} left (min ${fmt.qty(m.min_qty, m.unit)})</span></span>` });
     }
+    if (d.new_enquiries) alerts.unshift({ href: '#/website/enquiries', html: `<span class="chip rose">New</span><span style="flex:1">${d.new_enquiries} website enquir${d.new_enquiries === 1 ? 'y' : 'ies'}<span class="sub-line">Also under Leads → Enquiry</span></span>` });
+    $$('[data-badge="web"]').forEach(b => { b.textContent = d.new_enquiries || 0; b.classList.toggle('hidden', !d.new_enquiries); });
     store.counts = { open_leads: d.counts.open_leads, low_stock: d.low_stock_count || 0, alerts };
     $$('[data-badge="open"]').forEach(b => (b.textContent = d.counts.open_leads));
     $$('[data-ping]').forEach(p => p.classList.toggle('hidden', !d.low_stock_count));

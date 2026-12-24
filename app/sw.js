@@ -1,6 +1,6 @@
 // Service worker: caches the app shell so it opens fast and works on a weak connection.
 // API calls are never cached (always live data).
-const CACHE = 'rc-shell-v2';
+const CACHE = 'rc-shell-v3';
 // relative to this file, so it works at a domain root and in a folder (/crm/)
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.json', 'img/icon.svg'];
 

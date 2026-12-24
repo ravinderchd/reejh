@@ -41,13 +41,13 @@ final class FileStore
     }
 
     /** Local: stream the file and exit. Remote: redirect to a short-lived signed link. */
-    public static function send(string $path, string $mime, string $name): never
+    public static function send(string $path, string $mime, string $name, bool $public = false): never
     {
         if (self::remote()) {
             [$status, $res] = self::call('POST', self::base() . '/object/sign/' . self::bucket() . '/' . self::enc($path), json_encode(['expiresIn' => 3600]), 'application/json');
             $signed = $status === 200 ? (json_decode($res, true)['signedURL'] ?? null) : null;
             if (!$signed) Http::fail(404, 'File not found');
-            header('Cache-Control: private, no-store');
+            header($public ? 'Cache-Control: public, max-age=1800' : 'Cache-Control: private, no-store');
             header('Location: ' . self::base() . (str_starts_with($signed, '/') ? '' : '/') . $signed, true, 302);
             exit;
         }
@@ -56,8 +56,11 @@ final class FileStore
         if (!$full || !$root || !str_starts_with($full, $root) || !is_file($full)) Http::fail(404, 'File not found');
         header('Content-Type: ' . $mime);
         header('Content-Length: ' . filesize($full));
-        header('Cache-Control: private, max-age=86400');
-        header('Vary: Authorization');   // never reuse a signed-in copy for a request without sign-in
+        if ($public) header('Cache-Control: public, max-age=604800');   // website pictures: anyone may cache them
+        else {
+            header('Cache-Control: private, max-age=86400');
+            header('Vary: Authorization');   // never reuse a signed-in copy for a request without sign-in
+        }
         header('Content-Disposition: inline; filename="' . str_replace(['"', "\r", "\n"], '', $name) . '"');
         readfile($full);
         exit;

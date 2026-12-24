@@ -692,3 +692,56 @@ input.vc-on,textarea.vc-on{padding-right:66px!important}
 
 /* quick Assign button on the lead page */
 .assign-btn.none{border-style:dashed;color:var(--red)}
+
+/* sidebar: Website item with its dropdown links */
+.side-item .caret{margin-left:6px;padding:2px 6px;border-radius:6px;font-size:11px;transition:transform .25s,opacity .25s}
+.side-item .badge+.caret{margin-left:4px}
+.side-item .caret:hover{background:rgba(255,255,255,.14)}
+.side-item:has(+ .side-sub.open) .caret{transform:rotate(180deg)}
+.side-sub{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s var(--ease);margin:0 0 0 30px}
+.side-sub.open{grid-template-rows:1fr}
+.side-sub::before{content:"";display:none}
+.side-sub>a:first-child{margin-top:2px}
+.side-sub{overflow:hidden}
+.side-sub a{display:block;color:rgba(244,217,225,.78);font-size:12.5px;padding:7px 12px;border-left:1px solid rgba(242,207,218,.22);text-decoration:none;white-space:nowrap;transition:color .2s,border-color .2s}
+.side-sub a:hover{color:#fff}
+.side-sub a.on{color:var(--gold-soft);border-left-color:var(--gold-soft);font-weight:500}
+.side-sub:not(.open) a{visibility:hidden}
+.side-sub>a{min-height:0}
+body.collapsed .side-sub,body.collapsed .side-item .caret{display:none}
+@media (max-width:1100px) and (min-width:761px){ body:not(.expanded) .side-sub,body:not(.expanded) .side-item .caret{display:none} }
+@media (max-width:760px){ body.collapsed .side-sub{display:grid} body.collapsed .side-item .caret{display:inline} }
+
+/* Website pages */
+.ws-h{margin:0;font-size:22px;color:var(--crimson);font-weight:600}
+.ws-h small{font-family:var(--sans);font-size:11px;color:var(--muted);letter-spacing:1px;margin-left:6px}
+.ws-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.ws-slot{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:#fff}
+.ws-pic{aspect-ratio:4/5;border-radius:10px;overflow:hidden;background:var(--blush);display:grid;place-items:center;font-size:11px;color:var(--muted);text-align:center}
+.ws-pic{position:relative}
+.ws-pic img{width:100%;height:100%;object-fit:cover}
+.ws-pic em{position:absolute;left:6px;right:6px;bottom:6px;font-style:normal;font-size:10px;background:rgba(255,252,248,.92);color:var(--crimson);border-radius:6px;padding:2px 4px}
+.ws-meta{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ws-meta b{font-family:var(--serif);font-size:19px;color:var(--crimson)}
+.ws-meta small{font-size:12px;color:var(--ink)}
+.ws-meta label.btn{cursor:pointer}
+.ws-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:14px}
+.ws-card{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#fff;display:flex;flex-direction:column;transition:box-shadow .3s}
+.ws-card:hover{box-shadow:0 10px 24px rgba(94,11,36,.08)}
+.ws-card.off{opacity:.6}
+.ws-thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;aspect-ratio:3/2;background:var(--blush)}
+.ws-thumbs.one{grid-template-columns:1fr;aspect-ratio:4/3}
+.ws-th{display:block;background:var(--blush) center/cover no-repeat;min-height:60px}
+.ws-none{grid-column:1/-1;display:grid;place-items:center;font-size:12px;color:var(--muted)}
+.ws-cb{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
+.ws-cb b{font-family:var(--serif);font-size:19px;color:var(--crimson);line-height:1.15}
+.ws-cb small{font-size:11.5px;color:var(--muted)}
+.ws-cb .btn{align-self:flex-start}
+.ws-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.ws-p{position:relative;display:flex;flex-direction:column;gap:4px;cursor:pointer;border:2px solid transparent;border-radius:12px;padding:3px;transition:border-color .2s}
+.ws-p.on{border-color:var(--gold)}
+.ws-p input{position:absolute;top:8px;left:8px;width:18px;height:18px;accent-color:var(--crimson)}
+.ws-p .ws-th{aspect-ratio:4/5;border-radius:9px}
+.ws-p small{font-size:11px;color:var(--muted);text-align:center}
+.ws-p.on small{color:var(--crimson);font-weight:500}
+tr.ws-new td{background:#fdf6f8}

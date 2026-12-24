@@ -1,0 +1,336 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Public website managed from the CRM (permission website.manage).
+ * Public routes: page data, website pictures, approved order photos, the enquiry form (creates a lead).
+ */
+final class WebsiteController
+{
+    private const IMG_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+
+    // ================================================================== public
+
+    public static function publicSite(): array
+    {
+        return Site::publicData(self::apiBase());
+    }
+
+    /** A picture uploaded for the website. */
+    public static function publicImg(int $id): never
+    {
+        $i = Db::one('SELECT file_path, mime FROM site_images WHERE id = ?', [$id]) ?? Http::fail(404, 'Not found');
+        FileStore::send($i['file_path'], (string) $i['mime'], "reejh-closet-$id." . (self::IMG_TYPES[$i['mime']] ?? 'jpg'), true);
+    }
+
+    /** An order photo, only while the Owner shows it in the gallery. */
+    public static function publicPhoto(int $id): never
+    {
+        $a = Db::one("SELECT file_path, mime FROM lead_attachments WHERE id = ? AND mime LIKE 'image/%'", [$id]);
+        if (!$a || !Site::attachmentIsPublic($id)) Http::fail(404, 'Not found');
+        FileStore::send($a['file_path'], (string) $a['mime'], "reejh-closet-work-$id." . (self::IMG_TYPES[$a['mime']] ?? 'jpg'), true);
+    }
+
+    /** Website enquiry form: adds the customer (if new) and an enquiry lead. */
+    public static function enquiry(): array
+    {
+        $b = Http::body();
+        $s = Site::texts();
+        if (($s['enquiry_on'] ?? '1') !== '1') Http::fail(403, 'Enquiries are closed right now. Please call or WhatsApp us.');
+        // bots: hidden field filled, or sent faster than a person can type
+        if (trim((string) ($b['website'] ?? '')) !== '' || (int) ($b['ms'] ?? 0) < 2500) return ['ok' => true];
+
+        $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 120);
+        $phone = CustomerController::normalizePhone((string) ($b['phone'] ?? ''));
+        if ($name === '') Http::fail(422, 'Please enter your name', ['fields' => ['name']]);
+        if (!$phone || strlen(preg_replace('/\D/', '', $phone)) < 10) Http::fail(422, 'Please enter a 10-digit phone number', ['fields' => ['phone']]);
+        $email = trim((string) ($b['email'] ?? ''));
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) Http::fail(422, 'Please check the email address', ['fields' => ['email']]);
+        $col = ($b['collection'] ?? '') === 'kids' ? 'kids' : 'adult';
+        $msg = mb_substr(trim((string) ($b['message'] ?? '')), 0, 2000);
+        $needed = trim((string) ($b['needed_by'] ?? ''));
+        $needed = preg_match('/^\d{4}-\d{2}-\d{2}$/', $needed) && $needed >= date('Y-m-d') ? $needed : null;
+        $ip = Http::ip();
+
+        $recent = (int) Db::val('SELECT COUNT(*) FROM site_enquiries WHERE ip = ? AND created_at > ?', [$ip, date('Y-m-d H:i:s', time() - 3600)]);
+        if ($recent >= 5) Http::fail(429, 'We have your enquiries already. We will call you soon.');
+
+        $collectionId = (int) Db::val('SELECT id FROM collections WHERE code = ?', [$col]);
+        $catId = (int) ($b['category_id'] ?? 0);
+        $catName = $catId ? Db::val('SELECT name FROM product_categories WHERE id = ? AND collection_id = ? AND is_active = 1 AND deleted_at IS NULL', [$catId, $collectionId]) : null;
+        if (!$catName) {
+            // outfit not chosen yet: file it under the first category of the collection and say so
+            $first = Db::one('SELECT id, name FROM product_categories WHERE collection_id = ? AND is_active = 1 AND deleted_at IS NULL ORDER BY sort, name LIMIT 1', [$collectionId]);
+            if (!$first) Http::fail(500, 'Please call or WhatsApp us.');
+            $catId = (int) $first['id'];
+        }
+
+        $leadNo = Db::tx(static function () use ($name, $phone, $email, $collectionId, $catId, $catName, $msg, $needed, $ip, $col) {
+            $cust = Db::one('SELECT id, deleted_at FROM customers WHERE phone = ?', [$phone]);
+            if ($cust && $cust['deleted_at'] === null) $custId = (int) $cust['id'];
+            elseif ($cust) { Db::update('customers', ['deleted_at' => null], 'id = ?', [(int) $cust['id']]); $custId = (int) $cust['id']; }
+            else {
+                $custId = Db::insert('customers', ['name' => $name, 'phone' => $phone, 'email' => $email ?: null, 'notes' => 'Came from the website enquiry form']);
+                Audit::log('customer', $custId, 'create', "Website enquiry: added customer $name");
+            }
+            $desc = 'Website enquiry' . ($catName ? '' : ' (outfit not decided yet)') . ($msg !== '' ? ":\n$msg" : '');
+            $leadId = Db::insert('leads', [
+                'customer_id' => $custId, 'collection_id' => $collectionId, 'category_id' => $catId, 'description' => $desc,
+                'enquiry_date' => date('Y-m-d'), 'delivery_date' => $needed, 'status' => 'enquiry',
+                'notes' => $email !== '' ? "Email: $email" : null,
+            ]);
+            $no = (string) Db::val('SELECT lead_no FROM leads WHERE id = ?', [$leadId]);
+            Db::insert('site_enquiries', ['name' => $name, 'phone' => $phone, 'email' => $email ?: null, 'collection' => $col,
+                'category_id' => $catName ? $catId : null, 'needed_by' => $needed, 'message' => $msg ?: null, 'ip' => $ip,
+                'lead_id' => $leadId, 'customer_id' => $custId]);
+            Audit::log('lead', $leadId, 'create', "Website enquiry from $name → lead $no");
+            return $no;
+        });
+        self::notifyOwner($name, $phone, $msg, $leadNo);
+        return ['ok' => true];
+    }
+
+    private static function notifyOwner(string $name, string $phone, string $msg, string $leadNo): void
+    {
+        try {
+            if (!Mailer::ready()) return;
+            $to = array_values(array_filter(Db::col("SELECT u.email FROM users u JOIN roles r ON r.id = u.role_id WHERE r.code = 'owner' AND u.is_active = 1 AND u.email IS NOT NULL AND u.email <> ''")));
+            if (!$to) return;
+            $e = static fn($v) => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+            Mailer::send($to, "New website enquiry: $name ($leadNo)",
+                '<p><b>' . $e($name) . '</b> · ' . $e($phone) . '</p><p>' . nl2br($e($msg ?: 'No message')) . '</p><p>Lead ' . $e($leadNo) . ' is in the CRM under Leads → Enquiry.</p>');
+        } catch (Throwable $t) { error_log('enquiry mail: ' . $t->getMessage()); }
+    }
+
+    // ================================================================== admin (Owner)
+
+    /** Everything for the CRM Website pages. */
+    public static function admin(): array
+    {
+        Auth::need('website.manage');
+        $slots = [];
+        $img = Site::slotImages();
+        foreach (Site::SLOTS as $k => [$label, $where, $hint]) $slots[] = ['key' => $k, 'label' => $label, 'where' => $where, 'hint' => $hint, 'image_id' => $img[$k] ?? null, 'default_url' => Site::defaultImage($k, self::apiBase())];
+        $saved = array_column(Db::all("SELECT skey, value FROM site_settings WHERE skey NOT LIKE 'img_%'"), 'value', 'skey');
+        return [
+            'texts' => Site::texts(), 'defaults' => Site::TEXT, 'saved' => array_keys($saved), 'slots' => $slots,
+            'gallery' => self::galleryRows(),
+            'new_enquiries' => (int) Db::val("SELECT COUNT(*) FROM site_enquiries WHERE status = 'new'"),
+            'categories' => Db::all("SELECT pc.name, c.code AS collection FROM product_categories pc JOIN collections c ON c.id = pc.collection_id WHERE pc.is_active = 1 AND pc.deleted_at IS NULL ORDER BY c.sort, pc.sort, pc.name"),
+        ];
+    }
+
+    public static function saveTexts(): array
+    {
+        Auth::need('website.manage');
+        $b = Http::body();
+        $changed = [];
+        Db::tx(static function () use ($b, &$changed) {
+            foreach ($b as $k => $v) {
+                if (!array_key_exists($k, Site::TEXT) || is_array($v)) continue;
+                $v = mb_substr(str_replace("\r\n", "\n", trim((string) $v)), 0, 4000);
+                if ($k === 'enquiry_on') $v = $v === '0' ? '0' : '1';
+                Db::upsert('site_settings', ['skey' => $k, 'value' => $v, 'updated_by' => Auth::id()], ['skey'], ['value', 'updated_by']);
+                $changed[] = $k;
+            }
+        });
+        if ($changed) Audit::log('website', null, 'update', 'Website text updated: ' . implode(', ', array_slice($changed, 0, 12)) . (count($changed) > 12 ? ' …' : ''));
+        return self::admin();
+    }
+
+    /** Upload a picture. Form field "slot" puts it in that place on the page. */
+    public static function uploadImage(): array
+    {
+        Auth::need('website.manage');
+        $id = self::storeUpload();
+        $slot = (string) ($_POST['slot'] ?? '');
+        if ($slot !== '') self::setSlot($slot, $id);
+        return ['id' => $id, 'url' => self::apiBase() . '/public/img/' . $id];
+    }
+
+    /** Remove the picture from a slot (the page shows a soft placeholder). */
+    public static function clearSlot(string $slot): array
+    {
+        Auth::need('website.manage');
+        if (!isset(Site::SLOTS[$slot])) Http::fail(404, 'Unknown picture place');
+        $old = Db::val('SELECT value FROM site_settings WHERE skey = ?', ["img_$slot"]);
+        Db::q('DELETE FROM site_settings WHERE skey = ?', ["img_$slot"]);
+        if ($old) self::dropImageIfUnused((int) $old);
+        Audit::log('website', null, 'update', 'Website picture removed: ' . Site::SLOTS[$slot][0]);
+        return self::admin();
+    }
+
+    // ---- gallery
+
+    /** Finished orders (delivered / closed / with a finished-look photo) that are not in the gallery yet. */
+    public static function candidates(): array
+    {
+        Auth::need('website.manage');
+        $rows = Db::all("SELECT l.id, l.lead_no, l.status, l.closed_at, pc.name AS category, c.code AS collection, l.description, l.updated_at
+                           FROM leads l JOIN product_categories pc ON pc.id = l.category_id JOIN collections c ON c.id = l.collection_id
+                          WHERE l.deleted_at IS NULL AND l.id NOT IN (SELECT lead_id FROM site_gallery WHERE lead_id IS NOT NULL)
+                            AND (l.status IN ('delivered', 'shipped', 'ready') OR l.closed_at IS NOT NULL
+                                 OR EXISTS (SELECT 1 FROM lead_attachments a WHERE a.lead_id = l.id AND a.kind = 'finished'))
+                          ORDER BY l.updated_at DESC LIMIT 100");
+        return self::withPhotos($rows);
+    }
+
+    public static function addGallery(): array
+    {
+        Auth::need('website.manage');
+        $b = Http::body();
+        $leadId = (int) ($b['lead_id'] ?? 0) ?: null;
+        if ($leadId) {
+            if (!Db::val('SELECT id FROM leads WHERE id = ? AND deleted_at IS NULL', [$leadId])) Http::fail(404, 'Order not found');
+            if (Db::val('SELECT id FROM site_gallery WHERE lead_id = ?', [$leadId])) Http::fail(409, 'This order is already in the gallery');
+        }
+        $row = self::galleryInput($b, $leadId, true);
+        $row += ['lead_id' => $leadId, 'is_live' => 1, 'sort' => 0, 'approved_by' => Auth::id(), 'approved_at' => date('Y-m-d H:i:s'), 'created_by' => Auth::id()];
+        $id = Db::insert('site_gallery', $row);
+        Audit::log('website', $id, 'create', "Approved for the website gallery: {$row['title']}" . ($leadId ? ' (lead ' . Db::val('SELECT lead_no FROM leads WHERE id = ?', [$leadId]) . ')' : ''));
+        return self::galleryRows();
+    }
+
+    public static function updateGallery(int $id): array
+    {
+        Auth::need('website.manage');
+        $g = Db::one('SELECT * FROM site_gallery WHERE id = ?', [$id]) ?? Http::fail(404, 'Not found');
+        $b = Http::body();
+        $row = self::galleryInput($b, $g['lead_id'] ? (int) $g['lead_id'] : null, false);
+        if (array_key_exists('is_live', $b)) $row['is_live'] = $b['is_live'] ? 1 : 0;
+        if (array_key_exists('sort', $b)) $row['sort'] = max(-999, min(999, (int) $b['sort']));
+        if ($row) Db::update('site_gallery', $row, 'id = ?', [$id]);
+        if (isset($row['photos'])) foreach (array_diff(Site::tokens($g['photos']), Site::tokens($row['photos'])) as $t) if ($t[0] === 's') self::dropImageIfUnused((int) substr($t, 1));
+        $what = isset($row['is_live']) && count($row) === 1 ? ($row['is_live'] ? 'shown on' : 'hidden from') . ' the website' : 'updated';
+        Audit::log('website', $id, 'update', "Gallery item {$g['title']} $what");
+        return self::galleryRows();
+    }
+
+    public static function deleteGallery(int $id): array
+    {
+        Auth::need('website.manage');
+        $g = Db::one('SELECT * FROM site_gallery WHERE id = ?', [$id]) ?? Http::fail(404, 'Not found');
+        Db::q('DELETE FROM site_gallery WHERE id = ?', [$id]);
+        foreach (Site::tokens($g['photos']) as $t) if ($t[0] === 's') self::dropImageIfUnused((int) substr($t, 1));
+        Audit::log('website', $id, 'delete', "Removed from the website gallery: {$g['title']}");
+        return self::galleryRows();
+    }
+
+    // ---- enquiries
+
+    public static function enquiries(): array
+    {
+        Auth::need('website.manage');
+        return Db::all("SELECT e.id, e.name, e.phone, e.email, e.collection, e.needed_by, e.message, e.status, e.created_at, e.lead_id,
+                               l.lead_no, l.status AS lead_status, pc.name AS category
+                          FROM site_enquiries e LEFT JOIN leads l ON l.id = e.lead_id LEFT JOIN product_categories pc ON pc.id = e.category_id
+                         ORDER BY e.id DESC LIMIT 300");
+    }
+
+    public static function markEnquiry(int $id): array
+    {
+        Auth::need('website.manage');
+        $st = (Http::body()['status'] ?? 'seen') === 'new' ? 'new' : 'seen';
+        Db::update('site_enquiries', ['status' => $st], 'id = ?', [$id]);
+        return ['ok' => true];
+    }
+
+    // ================================================================== helpers
+
+    /** The API's own address (works at /api and in a folder such as /crm/api). */
+    public static function apiBase(): string
+    {
+        $env = rtrim((string) Env::get('SITE_API_BASE', ''), '/');
+        if ($env !== '') return $env;
+        $doc = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? '')) ?: '';
+        $app = realpath(APP_ROOT) ?: APP_ROOT;
+        if ($doc !== '' && str_starts_with(str_replace('\\', '/', $app), str_replace('\\', '/', $doc))) {
+            return rtrim(str_replace('\\', '/', substr($app, strlen($doc))), '/') . '/api';
+        }
+        return '/api';
+    }
+
+    private static function galleryInput(array $b, ?int $leadId, bool $creating): array
+    {
+        $row = [];
+        if ($creating || array_key_exists('title', $b)) {
+            $row['title'] = mb_substr(trim((string) ($b['title'] ?? '')), 0, 150);
+            if ($row['title'] === '') Http::fail(422, 'Please give it a title', ['fields' => ['title']]);
+        }
+        if ($creating || array_key_exists('description', $b)) $row['description'] = mb_substr(trim((string) ($b['description'] ?? '')), 0, 1500) ?: null;
+        if ($creating || array_key_exists('collection', $b)) $row['collection'] = ($b['collection'] ?? '') === 'kids' ? 'kids' : 'adult';
+        if ($creating || array_key_exists('category', $b)) $row['category'] = mb_substr(trim((string) ($b['category'] ?? '')), 0, 80) ?: null;
+        if ($creating || array_key_exists('photos', $b)) {
+            $tokens = Site::tokens($b['photos'] ?? []);
+            // a lead's photos may only come from that lead; website pictures must exist
+            $ok = [];
+            foreach ($tokens as $t) {
+                $n = (int) substr($t, 1);
+                if ($t[0] === 'a') { if ($leadId && Db::val("SELECT id FROM lead_attachments WHERE id = ? AND lead_id = ? AND mime LIKE 'image/%'", [$n, $leadId])) $ok[] = $t; }
+                elseif (Db::val('SELECT id FROM site_images WHERE id = ?', [$n])) $ok[] = $t;
+            }
+            if (!$ok) Http::fail(422, 'Please choose at least one photo', ['fields' => ['photos']]);
+            $row['photos'] = json_encode(array_slice($ok, 0, 12));
+        }
+        return $row;
+    }
+
+    private static function galleryRows(): array
+    {
+        $rows = Db::all('SELECT g.id, g.lead_id, g.title, g.description, g.collection, g.category, g.photos, g.is_live, g.sort, g.approved_at, l.lead_no
+                           FROM site_gallery g LEFT JOIN leads l ON l.id = g.lead_id ORDER BY g.sort, g.id DESC');
+        foreach ($rows as &$r) { $r['photos'] = Site::tokens($r['photos']); $r['is_live'] = (int) $r['is_live']; }
+        $leads = array_values(array_filter(array_map(fn($r) => $r['lead_id'] ? ['id' => (int) $r['lead_id']] : null, $rows)));
+        $withPh = $leads ? array_column(self::withPhotos($leads), 'photos', 'id') : [];
+        foreach ($rows as &$r) $r['lead_photos'] = $r['lead_id'] ? ($withPh[(int) $r['lead_id']] ?? []) : [];
+        return $rows;
+    }
+
+    /** Adds each lead's image attachments: [{id, kind, caption}] */
+    private static function withPhotos(array $rows): array
+    {
+        if (!$rows) return [];
+        $ids = implode(',', array_map(fn($r) => (int) $r['id'], $rows));
+        $ph = [];
+        foreach (Db::all("SELECT id, lead_id, kind, caption FROM lead_attachments WHERE lead_id IN ($ids) AND mime LIKE 'image/%' ORDER BY (kind = 'finished') DESC, id") as $a) {
+            $ph[(int) $a['lead_id']][] = ['id' => (int) $a['id'], 'kind' => $a['kind'], 'caption' => $a['caption']];
+        }
+        foreach ($rows as &$r) $r['photos'] = $ph[(int) $r['id']] ?? [];
+        return $rows;
+    }
+
+    private static function storeUpload(): int
+    {
+        $f = $_FILES['file'] ?? null;
+        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) Http::fail(422, 'Please choose a photo to upload');
+        $max = (int) Env::get('UPLOAD_MAX_MB', '8') * 1024 * 1024;
+        if ($f['size'] > $max) Http::fail(422, 'Photo is too large (max ' . Env::get('UPLOAD_MAX_MB', '8') . ' MB)');
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']) ?: '';
+        if (!isset(self::IMG_TYPES[$mime])) Http::fail(422, 'Only JPG, PNG or WEBP photos');
+        $dim = @getimagesize($f['tmp_name']) ?: [null, null];
+        $path = 'site/' . bin2hex(random_bytes(12)) . '.' . self::IMG_TYPES[$mime];
+        FileStore::put($path, $f['tmp_name'], $mime);
+        return Db::insert('site_images', ['file_path' => $path, 'mime' => $mime, 'width' => $dim[0], 'height' => $dim[1], 'size_bytes' => (int) $f['size'],
+            'original_name' => mb_substr(basename((string) $f['name']), 0, 255), 'created_by' => Auth::id()]);
+    }
+
+    private static function setSlot(string $slot, int $imageId): void
+    {
+        if (!isset(Site::SLOTS[$slot])) Http::fail(422, 'Unknown picture place');
+        $old = Db::val('SELECT value FROM site_settings WHERE skey = ?', ["img_$slot"]);
+        Db::upsert('site_settings', ['skey' => "img_$slot", 'value' => (string) $imageId, 'updated_by' => Auth::id()], ['skey'], ['value', 'updated_by']);
+        if ($old && (int) $old !== $imageId) self::dropImageIfUnused((int) $old);
+        Audit::log('website', null, 'update', 'Website picture changed: ' . Site::SLOTS[$slot][0]);
+    }
+
+    /** Delete a website picture that no slot and no gallery item uses any more. */
+    private static function dropImageIfUnused(int $id): void
+    {
+        if (Db::val("SELECT skey FROM site_settings WHERE skey LIKE 'img_%' AND value = ?", [(string) $id])) return;
+        foreach (Db::col('SELECT photos FROM site_gallery') as $p) if (in_array("s$id", Site::tokens($p), true)) return;
+        $path = Db::val('SELECT file_path FROM site_images WHERE id = ?', [$id]);
+        if (!$path) return;
+        Db::q('DELETE FROM site_images WHERE id = ?', [$id]);
+        FileStore::delete((string) $path);
+    }
+}

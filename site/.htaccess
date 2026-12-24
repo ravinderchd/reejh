@@ -1,0 +1,6 @@
+# Only index.php and the files in assets/ are served
+Options -Indexes
+DirectoryIndex index.php
+<Files "view.php">
+  Require all denied
+</Files>
