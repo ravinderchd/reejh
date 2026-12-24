@@ -43,6 +43,7 @@ export async function render(ctx) {
         <div><div class="eyebrow">Delivery</div>${deliveryChip(L.delivery_date, L.status, L.days_to_delivery === null ? null : +L.days_to_delivery)}</div>
         <div><div class="eyebrow">Status</div>${statusChip(L.status)}${L.closed_at ? ' <span class="chip green" title="Closed after the final payment">Closed ✓</span>' : ''}${waitingChip()}</div>
         <div class="r">
+          ${L.can.assign && !L.deleted_at ? `<button class="btn ghost sm assign-btn ${L.assigned_to ? '' : 'none'}" data-assign title="Who works on this order">👤 ${L.assigned_to ? esc(L.assigned_name) : 'Assign'}</button>` : ''}
           ${L.can.reuse && !L.deleted_at ? `<button class="btn ghost sm" data-reuse>${icon('reuse')} Reuse</button>` : ''}
           ${L.can.print ? `<a class="btn ghost sm" href="#/print/lead/${L.id}">${icon('print')} Print</a>` : ''}
           ${L.can.update && !L.deleted_at ? `<a class="btn sm" href="#/leads/${L.id}/edit">${icon('edit')} Edit</a>` : ''}
@@ -590,6 +591,27 @@ export async function render(ctx) {
     $('[data-confirm]')?.addEventListener('click', e => setStatus('confirmed', 'Order confirmed', e.currentTarget));
     $('[data-reopen]')?.addEventListener('click', e => setStatus('reopen', 'Order reopened', e.currentTarget));
     $('[data-restore]')?.addEventListener('click', async e => { try { refresh(await busy(e.currentTarget, () => post(`/leads/${L.id}/restore`)), 'Restored'); } catch { /* shown */ } });
+    $('[data-assign]')?.addEventListener('click', () => {
+      const people = store.meta.assignees || [];
+      const md = modal({
+        title: 'Assign ' + L.lead_no,
+        body: `<form class="form" id="asf">
+          <div class="fld"><label>Tailor / staff member</label><select class="inp" name="assigned_to"><option value="">— Not assigned</option>
+            ${people.map(u => `<option value="${u.id}" ${+L.assigned_to === +u.id ? 'selected' : ''}>${esc(u.name)}${u.role_name ? ' · ' + esc(u.role_name) : ''}</option>`).join('')}</select></div>
+          <p class="hint">Only the person you choose (and the Owner / Managers) can see this order and its customer.</p></form>`,
+        foot: '<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>Assign</button>',
+        onMount: (el, close) => {
+          $('[data-save]', el).onclick = async (e) => {
+            const v = $('[name=assigned_to]', el).value;
+            try {
+              const next = await busy(e.currentTarget, () => put(`/leads/${L.id}/assign`, { assigned_to: v || null }));
+              close();
+              refresh(next, next.assigned_to ? `Assigned to ${next.assigned_name}` : 'Not assigned to anyone');
+            } catch { /* shown */ }
+          };
+        },
+      });
+    });
     $('[data-reuse]')?.addEventListener('click', async e => {
       if (!(await confirmBox(`Create a new lead for ${L.customer_name} using the measurements, colours and design from ${L.lead_no}?`, { ok: 'Create new lead' }))) return;
       try { const n = await busy(e.currentTarget, () => post(`/leads/${L.id}/reuse`)); toast(`${n.lead_no} created from ${L.lead_no}`); ctx.changed(); ctx.go(`#/leads/${n.id}/edit`); } catch { /* shown */ }

@@ -16,6 +16,7 @@ INSERT INTO roles (id, code, name, description) VALUES
 INSERT INTO permissions (code, module, name, sort) VALUES
  ('leads.view',        'leads',     'View & search leads',                     10),
  ('leads.view_all',    'leads',     'See all leads (not only the ones assigned to them)', 19),
+ ('leads.assign',      'leads',     'Assign leads to a tailor / staff member', 19),
  ('leads.create',      'leads',     'Create leads',                            11),
  ('leads.update',      'leads',     'Update leads, measurements, stages',      12),
  ('leads.reuse',       'leads',     'Reuse old order as new lead',             13),
@@ -49,7 +50,7 @@ INSERT INTO role_permissions (role_id, permission_id) SELECT 1, id FROM permissi
 -- Manager
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT 2, id FROM permissions WHERE code IN (
- 'leads.view','leads.view_all','leads.create','leads.update','leads.reuse','leads.print',
+ 'leads.view','leads.view_all','leads.assign','leads.create','leads.update','leads.reuse','leads.print',
  'customers.view','customers.create','customers.update',
  'stock.view','stock.add','stock.use','stock.export',
  'reports.view','reports.stock');

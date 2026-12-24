@@ -22,7 +22,7 @@ final class MetaController
             'stages'      => Db::all('SELECT id, code, name, sort, has_tracking, color FROM stages WHERE is_active = 1 ORDER BY sort'),
             'fields'      => $fields,
             'material_categories' => Db::all('SELECT id, kind, name, sort, is_active FROM material_categories WHERE deleted_at IS NULL ORDER BY kind, sort, name'),
-            'assignees'   => Db::all("SELECT u.id, u.name, r.code AS role FROM users u JOIN roles r ON r.id = u.role_id
+            'assignees'   => Db::all("SELECT u.id, u.name, r.code AS role, r.name AS role_name FROM users u JOIN roles r ON r.id = u.role_id
                                        WHERE u.is_active = 1 AND u.deleted_at IS NULL ORDER BY CASE r.code WHEN 'manager' THEN 1 WHEN 'owner' THEN 2 ELSE 3 END, u.name"),
             'settings'    => $public,
             'upload_max_mb' => (int) Env::get('UPLOAD_MAX_MB', '8'),

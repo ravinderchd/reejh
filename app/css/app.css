@@ -689,3 +689,6 @@ input.vc-on,textarea.vc-on{padding-right:66px!important}
 .ck-item input{width:18px;height:18px;accent-color:#2e7d4f;margin-top:1px;flex:none}
 .ck-item small{display:block;color:var(--muted);font-size:12px;white-space:pre-wrap;max-height:4.2em;overflow:auto}
 .ck-item.must{border-top:1px dashed var(--line);padding-top:8px;color:var(--crimson)}
+
+/* quick Assign button on the lead page */
+.assign-btn.none{border-style:dashed;color:var(--red)}

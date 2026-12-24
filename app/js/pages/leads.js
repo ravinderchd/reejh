@@ -34,7 +34,7 @@ export async function render(ctx) {
       <select class="inp" style="width:auto" data-f="delivery">${DELIVERY.map(([v, l]) => `<option value="${v}" ${f.delivery === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <select class="inp" style="width:auto" data-f="stage"><option value="">Any stage</option>${m.stages.map(s => `<option value="${s.id}" ${+f.stage === +s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
       <select class="inp" style="width:auto" data-f="category"><option value="">Any category</option>${m.collections.map(co => `<optgroup label="${esc(co.name)}">${m.categories.filter(c => +c.collection_id === +co.id).map(c => `<option value="${c.id}" ${+f.category === +c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</optgroup>`).join('')}</select>
-      <select class="inp" style="width:auto" data-f="assigned"><option value="">Anyone</option>${m.assignees.map(u => `<option value="${u.id}" ${+f.assigned === +u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
+      <select class="inp" style="width:auto" data-f="assigned"><option value="">Anyone</option><option value="none" ${f.assigned === 'none' ? 'selected' : ''}>Not assigned</option>${m.assignees.map(u => `<option value="${u.id}" ${+f.assigned === +u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
       <input class="inp" style="width:220px" placeholder="Filter by LS, name, phone…" value="${esc(f.q)}" data-q>
       <select class="inp" style="width:auto" data-f="sort">${[['', 'By delivery date'], ['newest', 'Newest first'], ['lead', 'By LS number']].map(([v, l]) => `<option value="${v}" ${f.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     </div>

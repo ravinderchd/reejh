@@ -27,6 +27,8 @@ final class LeadController
             if ($val !== '' && ctype_digit($val)) {
                 if ($col === 'v_cat_id') { $w[] = 'l.category_id = ?'; } else { $w[] = "$col = ?"; }
                 $p[] = (int) $val;
+            } elseif ($q === 'assigned' && $val === 'none') {
+                $w[] = 'v.assigned_to IS NULL';
             }
         }
         if (($c = Http::query('collection', '')) !== '') { $w[] = 'v.collection = ?'; $p[] = $c; }
@@ -134,7 +136,7 @@ final class LeadController
         $l['checks'] = Checks::items($id, $l);
         $l['can'] = [
             'update' => Auth::can('leads.update'), 'delete' => Auth::can('leads.delete'), 'reuse' => Auth::can('leads.reuse'),
-            'stock'  => Auth::can('stock.use'), 'print' => Auth::can('leads.print'),
+            'stock'  => Auth::can('stock.use'), 'print' => Auth::can('leads.print'), 'assign' => Auth::can('leads.assign'),
         ];
         return $l;
     }
@@ -150,7 +152,10 @@ final class LeadController
         $id = Db::tx(static function () use ($b) {
             $row = self::leadRow($b);
             $row['customer_id'] = self::resolveCustomer($b);
-            if (($me = LeadAccess::onlyMine()) !== null) $row['assigned_to'] = $me;
+            // only Owner / Manager (leads.assign) choose the person; someone who only sees their own leads gets it themselves
+            if (!Auth::can('leads.assign')) {
+                if (($me = LeadAccess::onlyMine()) !== null) $row['assigned_to'] = $me; else unset($row['assigned_to']);
+            }
             Http::required($row, ['collection_id', 'category_id']);
             self::validateRefs($row);
             $row['status'] = !empty($row['order_date']) ? 'confirmed' : 'enquiry';
@@ -174,7 +179,7 @@ final class LeadController
             $old = self::lockLead($id);
             $row = self::leadRow($b);
             if (isset($b['customer']) || isset($b['customer_id'])) $row['customer_id'] = self::resolveCustomer($b);
-            if (LeadAccess::onlyMine() !== null) unset($row['assigned_to']);
+            if (!Auth::can('leads.assign')) unset($row['assigned_to']);
             self::validateRefs($row + $old);
             if (!empty($row['order_date']) && $old['status'] === 'enquiry') $row['status'] = 'confirmed';
             $row['updated_by'] = Auth::id();
@@ -340,6 +345,26 @@ final class LeadController
                 : ['pending' => 'reset', 'in_progress' => 'started', 'done' => 'completed', 'skipped' => 'skipped'][$status];
             if ($verified) $label .= ' · notes verified' . ($st['code'] === 'final_check' && $status === 'done' ? ', every detail checked' : '');
             Audit::log('lead', $id, 'update', "Stage \"{$st['name']}\" $label" . (!empty($row['tracking_no']) && $status === 'done' ? " · tracking {$row['tracking_no']}" : '') . $dueNote);
+        });
+        return self::get($id);
+    }
+
+    /** Owner / Manager: give the lead to a tailor / staff member (or nobody). {assigned_to: id|null} */
+    public static function assign(int $id): array
+    {
+        Auth::need('leads.assign');
+        $to = Http::body()['assigned_to'] ?? null;
+        $to = ($to === '' || $to === null) ? null : (int) $to;
+        Db::tx(static function () use ($id, $to) {
+            $l = self::lockLead($id);
+            $name = null;
+            if ($to !== null) {
+                $name = Db::val('SELECT name FROM users WHERE id = ? AND is_active = 1 AND deleted_at IS NULL', [$to]);
+                if (!$name) Http::fail(422, 'Person not found', ['fields' => ['assigned_to']]);
+            }
+            if ((int) ($l['assigned_to'] ?? 0) === (int) ($to ?? 0)) return;
+            Db::update('leads', ['assigned_to' => $to, 'updated_by' => Auth::id()], 'id = ?', [$id]);
+            Audit::log('lead', $id, 'update', $to ? "Assigned to $name" : 'No longer assigned to anyone', ['assigned_to' => $l['assigned_to']], ['assigned_to' => $to]);
         });
         return self::get($id);
     }

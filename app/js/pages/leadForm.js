@@ -56,7 +56,7 @@ export async function render(ctx) {
           <div class="fld"><label>Delivery date</label><input class="inp" type="date" name="delivery_date" value="${esc(L.delivery_date)}"></div>
           <div class="fld"><label>Order status</label><div class="inp status-box" id="stbox"></div></div>
           <div class="fld"><label>Location / shipping city</label><input class="inp" name="shipping_city" value="${esc(L.shipping_city ?? customer?.city ?? '')}"></div>
-          <div class="fld"><label>Assigned to</label><select class="inp" name="assigned_to"><option value="">—</option>${m.assignees.map(u => `<option value="${u.id}" ${+L.assigned_to === +u.id || (!id && +u.id === +store.user.id && store.user.role === 'manager') ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
+          <div class="fld"><label>Assigned to ${can('leads.assign') ? '<small class="muted">— only they (and Owner / Managers) see this order</small>' : ''}</label><select class="inp" name="assigned_to" ${can('leads.assign') ? '' : 'disabled title="Only the Owner or a Manager can change this"'}><option value="">— Not assigned</option>${m.assignees.map(u => `<option value="${u.id}" ${+L.assigned_to === +u.id || (!id && +u.id === +store.user.id && store.user.role === 'manager') ? 'selected' : ''}>${esc(u.name)}${u.role_name ? ' · ' + esc(u.role_name) : ''}</option>`).join('')}</select></div>
         </div>
         ${can('leads.view_amount') ? `<section class="paybox">
           <h4 class="ghead">Payment <small>only the Owner sees this</small></h4>
