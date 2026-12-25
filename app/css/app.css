@@ -744,3 +744,15 @@ body.collapsed .side-sub,body.collapsed .side-item .caret{display:none}
 .ws-p small{font-size:11px;color:var(--muted);text-align:center}
 .ws-p.on small{color:var(--crimson);font-weight:500}
 tr.ws-new td{background:#fdf6f8}
+
+/* lead form: fabric & lace rows */
+.mat-rows{display:grid;gap:12px;margin-bottom:12px}
+.mat-row{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(110px,.8fr) minmax(220px,2.2fr) minmax(170px,1.1fr) minmax(170px,1.3fr) auto;gap:12px;align-items:start;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);transition:border-color .2s,background .2s}
+.mat-row .mat-del{margin-top:22px}
+.mat-row .mat-msg{grid-column:1/-1;margin:-4px 0 0;min-height:0}
+.mat-row .mat-msg:empty{display:none}
+.mat-row.short{border-color:#e0a04a;background:#fff8ec}
+.mat-row.short .mat-msg{color:#9a5a00;font-weight:500}
+.mat-row.big [data-k="m"]{border-color:#e0a04a}
+.qty2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:1100px){.mat-row{grid-template-columns:1fr 1fr}.mat-row .mat-type{grid-column:1/-1}.mat-row .mat-del{grid-column:1/-1;justify-self:end;margin-top:0}}

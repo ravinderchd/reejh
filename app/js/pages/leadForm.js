@@ -1,6 +1,6 @@
 import { get, post, put, qs } from '../api.js';
 import { store, can, meta } from '../store.js';
-import { esc, fmt, toast, busy, modal, debounce, colorFor, statusChip, skeleton, icon, colourSuggest, rememberColours, $, $$ } from '../ui.js';
+import { esc, fmt, toast, busy, modal, confirmBox, debounce, colorFor, statusChip, skeleton, icon, colourSuggest, rememberColours, $, $$ } from '../ui.js';
 import { PHOTO_KINDS, uploadPhotos, maxUploadMb } from '../upload.js';
 
 const SECTIONS = [['shirt', 'Shirt'], ['bottom', 'Bottom'], ['dupatta', 'Dupatta'], ['other', 'Other']];
@@ -9,6 +9,9 @@ const DESIGN = [['outfit_description', 'Outfit design description'], ['neck_desi
   ['bottom_style', 'Bottom style'], ['dupatta_details', 'Dupatta details'], ['embroidery_details', 'Embroidery / hand & machine work'],
   ['lace_details', 'Lace details'], ['fabric_specs', 'Fabric specifications'], ['stitching_instructions', 'Stitching instructions'],
   ['additional_customization', 'Additional customisation']];
+const BIG_METRES = 5;   // asks to confirm above this
+const LM_STATUS = { planned: ['Planned', ''], reserved: ['Reserved', 'gold'], used: ['Used', 'rose'], returned: ['Returned', 'green'], cancelled: ['Released', ''] };
+const PIECE_L = { shirt: 'Shirt', bottom: 'Bottom', dupatta: 'Dupatta', other: 'Other' };
 
 export async function render(ctx) {
   const id = ctx.params[0] ? +ctx.params[0] : null;
@@ -40,7 +43,7 @@ export async function render(ctx) {
 
     <section class="panel">
       <div class="tabs jump-tabs" id="ftabs">
-        <span class="tab on" data-tab="order">Order</span><span class="tab" data-tab="meas">Measurements</span>
+        <span class="tab on" data-tab="order">Order</span><span class="tab" data-tab="fabric">Fabric</span><span class="tab" data-tab="meas">Measurements</span>
         <span class="tab" data-tab="colors">Colours</span><span class="tab" data-tab="design">Design</span></div>
 
       <div data-pane="order" class="form">
@@ -74,6 +77,14 @@ export async function render(ctx) {
           <div class="fld wide"><label>Order description</label><textarea class="inp" name="description" rows="3">${esc(L.description)}</textarea></div>
           <div class="fld wide"><label>Notes</label><textarea class="inp" name="notes" rows="2">${esc(L.notes)}</textarea></div>
         </div>
+      </div>
+
+      <div data-pane="fabric" class="lf-sec">
+        <h3 class="lf-h">Fabric &amp; lace</h3>
+        <p class="hint" style="margin:-6px 0 14px">Choose the fabric type from stock and how much is needed (metres and centimetres). Stock is updated when you save.</p>
+        <div id="mat-have"></div>
+        <div id="mat-rows" class="mat-rows"></div>
+        <button type="button" class="btn ghost sm" data-addrow>＋ Add another fabric / lining / lace</button>
       </div>
 
       <div data-pane="meas" class="lf-sec">
@@ -328,7 +339,6 @@ export async function render(ctx) {
 
   // ---------------- colour suggestions while typing ----------------
   for (const [k] of PIECES) colourSuggest(form[`c_${k}_name`]);
-  if (can('stock.view')) get('/materials').then(r => rememberColours(r.rows.map(x => x.color))).catch(() => {});
 
   // ---------------- colour swatches ----------------
   const paintSwatches = () => PIECES.forEach(([k]) => {
@@ -376,6 +386,131 @@ export async function render(ctx) {
     toast(`Copied from ${src.lead_no}`);
   };
 
+  // ---------------- fabric & lace ----------------
+  const stockOn = can('stock.view'), useOn = can('stock.use');
+  let items = [];
+  const itemOf = (v) => items.find(i => +i.id === +v);
+  const have = L.materials || [];
+  $('#mat-have').innerHTML = have.length ? `<div class="tbl-wrap" style="margin-bottom:14px"><table><thead><tr><th>Already on this order</th><th>For</th><th class="num">Qty</th><th>Status</th></tr></thead><tbody>
+    ${have.map(x => `<tr><td><b>${esc(x.material_name || x.description)}</b>${x.material_color ? ' · ' + esc(x.material_color) : ''}</td><td>${PIECE_L[x.piece] || esc(x.piece)} · ${esc(x.purpose)}</td>
+      <td class="num">${+x.qty ? fmt.qty(x.qty, x.unit) : '—'}</td><td><span class="chip ${LM_STATUS[x.status]?.[1] || ''}">${LM_STATUS[x.status]?.[0] || esc(x.status)}</span></td></tr>`).join('')}
+    </tbody></table><p class="hint" style="margin-top:6px">Reserve, mark used, release or return these on the order page → Fabric &amp; Lace.</p></div>` : '';
+  const stockOpts = (kind) => items.filter(i => i.kind === kind && (+i.is_active !== 0)).map(i => `<option value="${i.id}">${esc(i.name)}${i.color ? ' · ' + esc(i.color) : ''} — ${fmt.qty(i.free_stock, i.unit)} free</option>`).join('');
+  const rowsBox = $('#mat-rows');
+  const addRow = () => {
+    const r = document.createElement('div');
+    r.className = 'mat-row';
+    r.innerHTML = `
+      <div class="fld"><label>For</label><select class="inp" data-k="purpose"><option value="fabric">Fabric</option><option value="lining">Lining</option><option value="lace">Lace</option></select></div>
+      <div class="fld"><label>Piece</label><select class="inp" data-k="piece"><option value="shirt">Shirt</option><option value="bottom">Bottom</option><option value="dupatta">Dupatta</option><option value="other">Other</option></select></div>
+      <div class="fld mat-type"><label>Fabric type</label>${stockOn ? `<select class="inp" data-k="material_id"><option value="">Choose from stock…</option>
+          <optgroup label="Fabric">${stockOpts('fabric')}</optgroup><optgroup label="Lace">${stockOpts('lace')}</optgroup><option value="__own">Not from stock (customer's own / outside)</option></select>` : ''}
+        <input class="inp ${stockOn ? 'hidden' : ''}" data-k="description" placeholder="Describe the fabric, e.g. Customer's own pure silk" style="${stockOn ? 'margin-top:8px' : ''}"></div>
+      <div class="fld mat-qty"><label>Quantity needed</label><div class="qty2">
+        <div class="inp-unit"><input class="inp" data-k="m" type="number" min="0" step="1" inputmode="numeric" placeholder="0"><span data-u>m</span></div>
+        <div class="inp-unit" data-cmwrap><input class="inp" data-k="cm" type="number" min="0" max="99" step="1" inputmode="numeric" placeholder="0"><span>cm</span></div></div></div>
+      ${useOn && stockOn ? `<div class="fld"><label>Stock</label><select class="inp" data-k="action"><option value="reserve">Reserve for this order</option><option value="use">Already cut (used)</option><option value="plan">Just note it</option></select></div>` : ''}
+      <button type="button" class="btn plain sm mat-del" title="Remove this row">✕</button>
+      <p class="hint mat-msg" data-msg></p>`;
+    rowsBox.appendChild(r);
+    const g = (k) => $(`[data-k="${k}"]`, r);
+    const sel = g('material_id');
+    sel?.addEventListener('change', () => {
+      g('description').classList.toggle('hidden', sel.value !== '__own');
+      const it = itemOf(sel.value);
+      const piece = it?.unit === 'piece';
+      $('[data-u]', r).textContent = piece ? 'pcs' : 'm';
+      $('[data-cmwrap]', r).classList.toggle('hidden', piece);
+      if (it && it.kind === 'lace' && g('purpose').value === 'fabric') g('purpose').value = 'lace';
+      check(r, false);
+    });
+    g('cm').addEventListener('input', () => { const c = g('cm'); if (+c.value > 99) { g('m').value = (+g('m').value || 0) + Math.floor(+c.value / 100); c.value = +c.value % 100; } check(r, false); });
+    g('m').addEventListener('input', () => check(r, false));
+    // the big-amount question comes when the person leaves the quantity, then they carry on as normal
+    for (const k of ['m', 'cm']) {
+      // ask when leaving the quantity box; after "Yes" carry on into the field they were going to
+      g(k).addEventListener('focusout', (e) => {
+        const next = e.relatedTarget;
+        if (next && (next === g('m') || next === g('cm'))) return;   // still inside the quantity
+        check(r, true, next);
+      });
+      g(k).addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        if (k === 'm' && !$('[data-cmwrap]', r).classList.contains('hidden')) return g('cm').focus();
+        const all = $$('input:not([type=hidden]):not(.hidden), select, textarea', form).filter(x => !x.disabled && x.offsetParent);
+        all[all.indexOf(g(k)) + 1]?.focus();
+      });
+    }
+    $('.mat-del', r).onclick = () => { r.remove(); if (!rowsBox.children.length) addRow(); };
+    return r;
+  };
+  const qtyOf = (r) => {
+    const it = itemOf($('[data-k="material_id"]', r)?.value);
+    const mm = +$('[data-k="m"]', r).value || 0, cm = +$('[data-k="cm"]', r).value || 0;
+    return it?.unit === 'piece' ? mm : Math.round((mm + cm / 100) * 100) / 100;
+  };
+  const check = async (r, ask, next) => {
+    const it = itemOf($('[data-k="material_id"]', r)?.value);
+    const q = qtyOf(r), msg = $('[data-msg]', r), unit = it?.unit || 'metre';
+    r.classList.remove('short', 'big');
+    msg.textContent = '';
+    if (!q) { if (it) msg.textContent = `${fmt.qty(it.free_stock, it.unit)} free in stock`; return; }
+    const free = it ? +it.free_stock : null;
+    if (it && q > free) {
+      r.classList.add('short');
+      msg.textContent = `⚠ Only ${fmt.qty(free, unit)} of ${it.name} is free in stock — ${fmt.qty(Math.round((q - free) * 100) / 100, unit)} short.`;
+    } else if (it) msg.textContent = `${fmt.qty(free, unit)} free · ${fmt.qty(Math.round((free - q) * 100) / 100, unit)} left after this order`;
+    if (unit === 'metre' && q > BIG_METRES) {
+      r.classList.add('big');
+      if (ask && r.dataset.okQty !== String(q)) {
+        const ok = await confirmBox(`You entered ${fmt.qty(q, 'metre')}${it ? ` of ${it.name}` : ''} — that is more than ${BIG_METRES} m. Is this correct?`, { ok: 'Yes, it is correct', title: 'Large quantity' });
+        if (ok) { r.dataset.okQty = String(q); next?.focus?.(); }
+        else { const m = $('[data-k="m"]', r); m.focus(); m.select(); }
+      }
+    }
+  };
+  addRow();
+  $('[data-addrow]').onclick = () => $('[data-k="purpose"]', addRow()).focus();
+  if (stockOn) get('/materials').then(r => {
+    items = r.rows;
+    rememberColours(items.map(x => x.color));
+    $$('[data-k="material_id"]', rowsBox).forEach(sel => {
+      const keep = sel.value;
+      sel.innerHTML = `<option value="">Choose from stock…</option><optgroup label="Fabric">${stockOpts('fabric')}</optgroup><optgroup label="Lace">${stockOpts('lace')}</optgroup><option value="__own">Not from stock (customer's own / outside)</option>`;
+      sel.value = keep;
+    });
+  }).catch(() => {});
+
+  // rows to add after the lead is saved; asks first if stock is short or a quantity is large
+  const collectMaterials = async () => {
+    const out = [];
+    for (const r of $$('.mat-row', rowsBox)) {
+      const v = (k) => $(`[data-k="${k}"]`, r)?.value ?? '';
+      const mid = v('material_id'), it = itemOf(mid), q = qtyOf(r);
+      const own = !stockOn || mid === '__own';
+      const desc = v('description').trim();
+      if (!it && !(own && desc)) { if (q) { toast('Choose the fabric type for each quantity you entered', 'err'); ($('[data-k="material_id"]', r) || $('[data-k="description"]', r)).focus(); return null; } continue; }
+      if (it && !q) { toast(`Enter how much ${it.name} is needed`, 'err'); $('[data-k="m"]', r).focus(); return null; }
+      let action = v('action') || 'plan';
+      if (it && q > +it.free_stock && action !== 'plan') {
+        const ok = await confirmBox(`Only ${fmt.qty(it.free_stock, it.unit)} of ${it.name} is free, but ${fmt.qty(q, it.unit)} is needed. Add it as a note only (no stock change) and order more fabric?`, { ok: 'Add as a note', title: 'Not enough in stock' });
+        if (!ok) { $('[data-k="m"]', r).focus(); return null; }
+        action = 'plan';
+      }
+      if ((it?.unit || 'metre') === 'metre' && q > BIG_METRES && r.dataset.okQty !== String(q)) {
+        const ok = await confirmBox(`${fmt.qty(q, 'metre')}${it ? ` of ${it.name}` : ''} is more than ${BIG_METRES} m. Is this correct?`, { ok: 'Yes, it is correct', title: 'Large quantity' });
+        if (!ok) { $('[data-k="m"]', r).focus(); return null; }
+        r.dataset.okQty = String(q);
+      }
+      const row = { purpose: v('purpose'), piece: v('piece'), qty: q, action: it && useOn ? action : 'plan' };
+      if (it) row.material_id = it.id;
+      if (desc && own) row.description = desc;
+      out.push(row);
+    }
+    return out;
+  };
+
   // ---------------- save ----------------
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -400,10 +535,15 @@ export async function render(ctx) {
       if (!v.nc_name && !v.nc_phone) { toast('Please choose a customer', 'err'); return; }
       body.customer = { name: v.nc_name, phone: v.nc_phone, city: v.nc_city, alt_phone: v.nc_alt_phone };
     }
+    const mats = await collectMaterials();
+    if (mats === null) return;
     // jump to the tab holding an invalid field
     const btn = form.querySelector('button[type=submit]');
     try {
       const saved = await busy(btn, () => id ? put('/leads/' + id, body) : post('/leads', body));
+      let matFail = 0;
+      for (const mt of mats) { try { await post(`/leads/${saved.id}/materials`, mt); } catch { matFail++; } }
+      if (matFail) toast(`${matFail} fabric row${matFail === 1 ? '' : 's'} could not be added — see the message above`, 'err');
       const waiting = pending.design.length + pending.fabric.length + pending.lace.length;
       let up = 0;
       if (waiting) {
