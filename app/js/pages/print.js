@@ -3,7 +3,7 @@ import { store, meta } from '../store.js';
 import { esc, fmt, mono, colorFor, $ } from '../ui.js';
 
 const SECTIONS = [['shirt', 'Shirt'], ['bottom', 'Bottom'], ['dupatta', 'Dupatta'], ['other', 'Other']];
-const PIECE = { shirt: 'Shirt', bottom: 'Bottom', dupatta: 'Dupatta', contrast: 'Contrast', other: 'Other' };
+const PIECE = { overall: 'Overall', shirt: 'Shirt', bottom: 'Bottom', dupatta: 'Dupatta', contrast: 'Contrast', other: 'Other' };
 const DESIGN = { outfit_description: 'Outfit design', neck_design: 'Neck', sleeve_design: 'Sleeves', bottom_style: 'Bottom style',
   dupatta_details: 'Dupatta', embroidery_details: 'Embroidery / work', lace_details: 'Lace', fabric_specs: 'Fabric',
   stitching_instructions: 'Stitching instructions', additional_customization: 'Additional' };

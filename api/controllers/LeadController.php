@@ -425,7 +425,7 @@ final class LeadController
         Db::tx(static function () use ($id, $b, $action, $materialId) {
             $l = self::lockLead($id);
             $purpose = in_array($b['purpose'] ?? '', ['fabric', 'lining', 'lace'], true) ? $b['purpose'] : 'fabric';
-            $piece = in_array($b['piece'] ?? '', ['shirt', 'bottom', 'dupatta', 'other'], true) ? $b['piece'] : 'shirt';
+            $piece = in_array($b['piece'] ?? '', ['overall', 'shirt', 'bottom', 'dupatta', 'other'], true) ? $b['piece'] : 'shirt';
             $qty = round((float) ($b['qty'] ?? 0), 2);
             $unit = 'metre'; $name = $b['description'] ?? null;
             if ($materialId) {

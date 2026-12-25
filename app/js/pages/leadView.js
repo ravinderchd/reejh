@@ -4,7 +4,7 @@ import { esc, fmt, icon, toast, toastErr, busy, modal, confirmBox, deliveryChip,
 import { PHOTO_KINDS, uploadPhotos, maxUploadMb } from '../upload.js';
 
 const SECTIONS = [['shirt', 'Shirt'], ['bottom', 'Bottom'], ['dupatta', 'Dupatta'], ['other', 'Other']];
-const PIECE = { shirt: 'Shirt', bottom: 'Bottom', dupatta: 'Dupatta', contrast: 'Contrast', other: 'Other' };
+const PIECE = { overall: 'Overall', shirt: 'Shirt', bottom: 'Bottom', dupatta: 'Dupatta', contrast: 'Contrast', other: 'Other' };
 const DESIGN = { outfit_description: 'Outfit design', neck_design: 'Neck design', sleeve_design: 'Sleeve design', bottom_style: 'Bottom style',
   dupatta_details: 'Dupatta details', embroidery_details: 'Embroidery / work', lace_details: 'Lace details', fabric_specs: 'Fabric specifications',
   stitching_instructions: 'Stitching instructions', additional_customization: 'Additional customisation' };
@@ -342,7 +342,7 @@ export async function render(ctx) {
       body: `<form class="form" id="amf">
         <div class="fgrid">
           <div class="fld"><label>Purpose</label><select class="inp" name="purpose"><option value="fabric">Fabric</option><option value="lining">Lining</option><option value="lace">Lace</option></select></div>
-          <div class="fld"><label>For piece</label><select class="inp" name="piece"><option value="shirt">Shirt</option><option value="bottom">Bottom</option><option value="dupatta">Dupatta</option><option value="other">Other</option></select></div>
+          <div class="fld"><label>For piece</label><select class="inp" name="piece"><option value="overall">Overall (whole outfit)</option><option value="shirt">Shirt</option><option value="bottom">Bottom</option><option value="dupatta">Dupatta</option><option value="other">Other</option></select></div>
         </div>
         ${items.length ? `<div class="fld"><label>From stock</label><select class="inp" name="material_id"><option value="">— Not from stock (customer's own / outside) —</option>
           <optgroup label="Fabric">${opts('fabric')}</optgroup><optgroup label="Lace">${opts('lace')}</optgroup></select>

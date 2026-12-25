@@ -340,7 +340,7 @@ CREATE TABLE lead_materials (
   lead_id     INTEGER       NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
   material_id INTEGER       NULL REFERENCES materials(id),
   purpose     VARCHAR(6)    NOT NULL CHECK (purpose IN ('fabric','lining','lace')),
-  piece       VARCHAR(8)    NOT NULL DEFAULT 'shirt' CHECK (piece IN ('shirt','bottom','dupatta','other')),
+  piece       VARCHAR(8)    NOT NULL DEFAULT 'shirt' CHECK (piece IN ('overall','shirt','bottom','dupatta','other')),
   description VARCHAR(255)  NULL,
   qty         NUMERIC(10,2) NOT NULL DEFAULT 0,
   unit        VARCHAR(6)    NOT NULL DEFAULT 'metre' CHECK (unit IN ('metre','piece')),

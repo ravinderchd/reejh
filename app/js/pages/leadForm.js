@@ -11,7 +11,7 @@ const DESIGN = [['outfit_description', 'Outfit design description'], ['neck_desi
   ['additional_customization', 'Additional customisation']];
 const BIG_METRES = 5;   // asks to confirm above this
 const LM_STATUS = { planned: ['Planned', ''], reserved: ['Reserved', 'gold'], used: ['Used', 'rose'], returned: ['Returned', 'green'], cancelled: ['Released', ''] };
-const PIECE_L = { shirt: 'Shirt', bottom: 'Bottom', dupatta: 'Dupatta', other: 'Other' };
+const PIECE_L = { overall: 'Overall', shirt: 'Shirt', bottom: 'Bottom', dupatta: 'Dupatta', other: 'Other' };
 
 export async function render(ctx) {
   const id = ctx.params[0] ? +ctx.params[0] : null;
@@ -402,7 +402,7 @@ export async function render(ctx) {
     r.className = 'mat-row';
     r.innerHTML = `
       <div class="fld"><label>For</label><select class="inp" data-k="purpose"><option value="fabric">Fabric</option><option value="lining">Lining</option><option value="lace">Lace</option></select></div>
-      <div class="fld"><label>Piece</label><select class="inp" data-k="piece"><option value="shirt">Shirt</option><option value="bottom">Bottom</option><option value="dupatta">Dupatta</option><option value="other">Other</option></select></div>
+      <div class="fld"><label>Piece</label><select class="inp" data-k="piece"><option value="overall">Overall (whole outfit)</option><option value="shirt">Shirt</option><option value="bottom">Bottom</option><option value="dupatta">Dupatta</option><option value="other">Other</option></select></div>
       <div class="fld mat-type"><label>Fabric type</label>${stockOn ? `<select class="inp" data-k="material_id"><option value="">Choose from stock…</option>
           <optgroup label="Fabric">${stockOpts('fabric')}</optgroup><optgroup label="Lace">${stockOpts('lace')}</optgroup><option value="__own">Not from stock (customer's own / outside)</option></select>` : ''}
         <input class="inp ${stockOn ? 'hidden' : ''}" data-k="description" placeholder="Describe the fabric, e.g. Customer's own pure silk" style="${stockOn ? 'margin-top:8px' : ''}"></div>

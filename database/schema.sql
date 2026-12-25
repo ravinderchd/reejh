@@ -387,7 +387,7 @@ CREATE TABLE lead_materials (
   lead_id     INT UNSIGNED NOT NULL,
   material_id INT UNSIGNED NULL,                     -- NULL = not from stock (e.g. customer's own cloth)
   purpose     ENUM('fabric','lining','lace') NOT NULL,
-  piece       ENUM('shirt','bottom','dupatta','other') NOT NULL DEFAULT 'shirt',
+  piece       ENUM('overall','shirt','bottom','dupatta','other') NOT NULL DEFAULT 'shirt',
   description VARCHAR(255) NULL,                     -- free text "Fabric Type and Meters"
   qty         DECIMAL(10,2) NOT NULL DEFAULT 0,
   unit        ENUM('metre','piece') NOT NULL DEFAULT 'metre',

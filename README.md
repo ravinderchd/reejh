@@ -44,6 +44,7 @@ New columns come as files in `database/migrations/` (one `.mysql.sql` and one `.
 - `2026-12-24-lead-assign` — permission "Assign leads to a tailor / staff member" (Owner + Manager): only they choose who a lead is assigned to (lead page → 👤 Assign, or Edit). Safe to run twice (PostgreSQL).
 
 - `2026-12-25-website` — the public website managed from the CRM (left menu → **Website**): pictures, page text, contact info, the creations gallery (Owner approves each finished order) and the enquiry form (each enquiry becomes a lead). Adds the permission "Manage the public website" (Owner). Safe to run twice.
+- `2026-12-25-material-overall` — fabric / lace on an order can be for the whole outfit (**Overall**), not only one piece. Safe to run twice.
 In Supabase, paste the `.pg.sql` file into the SQL editor and run it (each is safe to run twice).
 
 ## Sample data (for trying things out)
