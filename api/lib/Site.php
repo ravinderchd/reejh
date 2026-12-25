@@ -89,6 +89,7 @@ final class Site
         'seo_title'        => 'Reejh Closet · Bespoke ethnic wear for women & kids',
         'seo_description'  => 'Custom bridal lehengas, suits, anarkalis and kids outfits, designed with you and made to fit.',
         'footer_text'      => 'Bespoke ethnic wear for women and kids, designed with you and made to fit.',
+        'footer_cta'       => 'Let’s create your outfit together',
     ];
 
     /** Texts merged over the defaults. */

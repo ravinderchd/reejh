@@ -25,7 +25,7 @@ const TEXT_GROUPS = [
     ['detail_hand_title', 'Detail 2'], ['detail_hand_text', 'Detail 2 text'], ['detail_finish_title', 'Detail 3'], ['detail_finish_text', 'Detail 3 text']]],
   ['About', [['about_kicker', 'Small line'], ['about_title', 'Title'], ['about_text', 'Text (leave a blank line between paragraphs)', 2], ['about_sign', 'Signed by']]],
   ['Enquiry form', [['enquiry_title', 'Title'], ['enquiry_text', 'Text', 1], ['enquiry_thanks', 'Thank-you message', 1]]],
-  ['Search engines & footer', [['seo_title', 'Page title (Google, browser tab)'], ['seo_description', 'Google description', 1], ['footer_text', 'Footer text', 1]]],
+  ['Search engines & footer', [['seo_title', 'Page title (Google, browser tab)'], ['seo_description', 'Google description', 1], ['footer_text', 'Footer text', 1], ['footer_cta', 'Footer invitation (big line)']]],
 ];
 const CONTACT = [['phone', 'Phone', 'tel', '+91 98765 43210'], ['whatsapp', 'WhatsApp number (if different)', 'tel', 'Same as phone'],
   ['email', 'Email', 'email', 'hello@reejhcloset.com'], ['instagram', 'Instagram link', 'url', 'https://instagram.com/…'],

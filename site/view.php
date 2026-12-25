@@ -255,10 +255,39 @@ function site_render(array $data, array $opt): string
 </section>
 </main>
 
+<?php
+    $nw = explode(' ', $name, 2);
+    $ico = [
+        'ig' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor"/></svg>',
+        'fb' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H8v3h2.5V21z"/></svg>',
+        'wa' => '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.9 5.2 2.2.9 3 1 4.1.8.7-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>',
+        'mail' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+    ];
+    $socials = '';
+    if (!empty($s['instagram'])) $socials .= '<a href="' . site_e($s['instagram']) . '" rel="noopener" target="_blank" aria-label="Instagram">' . $ico['ig'] . '</a>';
+    if (!empty($s['facebook'])) $socials .= '<a href="' . site_e($s['facebook']) . '" rel="noopener" target="_blank" aria-label="Facebook">' . $ico['fb'] . '</a>';
+    if ($waLink) $socials .= '<a href="' . site_e($waLink) . '" rel="noopener" target="_blank" aria-label="WhatsApp">' . $ico['wa'] . '</a>';
+    if (!empty($s['email'])) $socials .= '<a href="mailto:' . site_e($s['email']) . '" aria-label="Email">' . $ico['mail'] . '</a>';
+?>
 <footer class="foot">
-  <div><p class="fbrand"><?php $nw = explode(' ', $name, 2); ?><?= site_e($nw[0]) ?><?= isset($nw[1]) ? ' <em>' . site_e($nw[1]) . '</em>' : '' ?></p><p><?= site_e($s['footer_text']) ?></p></div>
-  <nav aria-label="Footer"><a href="#creations">Creations</a><a href="#collections">Collections</a><a href="#studio">Our studio</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
-  <p class="small">© <?= $year ?> <?= site_e($name) ?> · <a href="<?= site_e($opt['crm'] ?? '/crm/') ?>">Staff sign in</a></p>
+  <div class="f-cta">
+    <p class="kicker"><?= site_e($s['tagline']) ?></p>
+    <h2><?= site_title($s['footer_cta']) ?></h2>
+    <div class="acts"><a class="btn gold" href="#contact"><?= site_e($s['hero_cta']) ?></a><?php if ($waLink): ?><a class="btn ghost-l" href="<?= site_e($waLink) ?>" rel="noopener" target="_blank"><?= $ico['wa'] ?> WhatsApp us</a><?php endif; ?></div>
+  </div>
+  <div class="f-cols">
+    <div class="f-brand">
+      <a class="f-logo" href="#top"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.5" fill="none" stroke="#e2c88d" stroke-width="1.2"/><circle cx="24" cy="24" r="19" fill="none" stroke="#e2c88d" stroke-width=".6" stroke-dasharray="1.5 2.2"/><text x="24" y="31" text-anchor="middle" font-family="Cormorant Garamond, Georgia, serif" font-size="22" font-style="italic" fill="#fff"><?= site_e(mb_substr($name, 0, 1)) ?></text></svg>
+        <span><?= site_e($nw[0]) ?><?= isset($nw[1]) ? ' <em>' . site_e($nw[1]) . '</em>' : '' ?></span></a>
+      <p><?= site_e($s['footer_text']) ?></p>
+      <?php if ($socials): ?><div class="f-social"><?= $socials ?></div><?php endif; ?>
+    </div>
+    <nav class="f-col" aria-label="Footer"><h3>Explore</h3><a href="#creations">Creations</a><a href="#collections">Collections</a><a href="#studio">Our studio</a><a href="#about">About us</a><a href="#contact">Book a consultation</a></nav>
+    <div class="f-col"><h3>Visit</h3><?php if (!empty($s['address'])): ?><p><?= nl2br(site_e($s['address'])) ?></p><?php endif; ?><?php if (!empty($s['hours'])): ?><p class="f-hours"><?= nl2br(site_e($s['hours'])) ?></p><?php endif; ?><?php if ($map !== ''): ?><a href="https://www.google.com/maps/search/?api=1&amp;query=<?= rawurlencode($map) ?>" rel="noopener" target="_blank">Get directions →</a><?php endif; ?></div>
+    <div class="f-col"><h3>Talk to us</h3><?php if ($phone !== ''): ?><a href="tel:<?= site_e($tel) ?>"><?= site_e($phone) ?></a><?php endif; ?><?php if ($waLink): ?><a href="<?= site_e($waLink) ?>" rel="noopener" target="_blank">WhatsApp</a><?php endif; ?><?php if (!empty($s['email'])): ?><a href="mailto:<?= site_e($s['email']) ?>"><?= site_e($s['email']) ?></a><?php endif; ?><?php if ($phone === '' && !$waLink && empty($s['email'])): ?><a href="#contact">Send us an enquiry</a><?php endif; ?></div>
+  </div>
+  <p class="f-mark" aria-hidden="true"><?= site_e($name) ?></p>
+  <div class="f-bar"><span>© <?= $year ?> <?= site_e($name) ?>. Made with love, stitched by hand.</span><span><a href="<?= site_e($opt['crm'] ?? '/crm/') ?>">Staff sign in</a><a href="#top">Back to top ↑</a></span></div>
 </footer>
 
 <?php if ($waLink): ?><a class="wa" href="<?= site_e($waLink) ?>" rel="noopener" target="_blank" aria-label="Chat on WhatsApp"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.9 5.2 2.2.9 3 1 4.1.8.7-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg></a><?php endif; ?>
