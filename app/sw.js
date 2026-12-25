@@ -1,6 +1,6 @@
 // Service worker: caches the app shell so it opens fast and works on a weak connection.
 // API calls are never cached (always live data).
-const CACHE = 'rc-shell-v4';
+const CACHE = 'rc-shell-v5';
 // relative to this file, so it works at a domain root and in a folder (/crm/)
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.json', 'img/icon.svg'];
 
@@ -15,7 +15,8 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.pathname.includes('/api/')) return;
   // Network first, fall back to cache (so updates show immediately when online)
   e.respondWith(
-    fetch(e.request).then(res => {
+    // no-cache: ask the server every time, never take an old copy from the browser cache
+    (e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' })).then(res => {
       if (res.ok && url.origin === location.origin) {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));
