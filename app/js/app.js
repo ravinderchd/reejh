@@ -3,6 +3,8 @@ import { store, can, canAny } from './store.js';
 import { esc, icon, mono, toast, fmt, debounce, statusChip, $, $$ } from './ui.js';
 import { renderLogin, renderPassword } from './pages/login.js';
 import { initVoice } from './voice.js';
+// release number from index.html (js/app.js?v=…): page files are fetched fresh after each release
+const APP_V = new URL(import.meta.url).searchParams.get('v') || '';
 
 const root = document.getElementById('root');
 
@@ -230,7 +232,7 @@ async function route() {
   view.classList.remove('page-in'); void view.offsetWidth; view.classList.add('page-in');
   window.scrollTo({ top: 0 });
   try {
-    const mod = await import(`./pages/${page}.js`);
+    const mod = await import(`./pages/${page}.js${APP_V ? '?v=' + APP_V : ''}`);
     if (!ctx.alive()) return;
     await mod.render(ctx);
   } catch (e) {
@@ -338,6 +340,6 @@ export async function refreshCounts() {
 
 // ====================================================================== go
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
 }
 boot();
