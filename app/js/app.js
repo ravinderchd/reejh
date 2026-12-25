@@ -114,7 +114,7 @@ function renderShell() {
       items.push(`<a class="side-item" href="${n.href}" title="${esc(n.label)}" data-match="${n.match.source}">
         ${icon(n.icon)}<span class="lbl">${esc(n.label)}</span>
         ${n.badge ? `<span class="badge${n.badge === 'open' ? '' : ' hidden'}" data-badge="${n.badge}">0</span>` : ''}${n.ping ? '<span class="ping hidden" data-ping></span>' : ''}${n.sub ? '<span class="caret" data-caret title="Show links">▾</span>' : ''}</a>`);
-      if (n.sub) items.push(`<div class="side-sub" data-sub="${n.match.source}">${n.sub.map(([l, k]) => `<a href="#/website/${k}" data-match="^/website/${k}$">${esc(l)}</a>`).join('')}</div>`);
+      if (n.sub) items.push(`<div class="side-sub" data-sub="${n.match.source}"><div class="side-sub-in">${n.sub.map(([l, k]) => `<a href="#/website/${k}" data-match="^/website/${k}$">${esc(l)}</a>`).join('')}</div></div>`);
     }
   }
   const tabs = [

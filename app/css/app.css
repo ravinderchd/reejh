@@ -700,14 +700,13 @@ input.vc-on,textarea.vc-on{padding-right:66px!important}
 .side-item:has(+ .side-sub.open) .caret{transform:rotate(180deg)}
 .side-sub{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s var(--ease);margin:0 0 0 30px}
 .side-sub.open{grid-template-rows:1fr}
-.side-sub::before{content:"";display:none}
-.side-sub>a:first-child{margin-top:2px}
-.side-sub{overflow:hidden}
+.side-sub-in{overflow:hidden;min-height:0}
+.side-sub-in>a:first-child{margin-top:2px}
+.side-sub-in>a:last-child{margin-bottom:4px}
 .side-sub a{display:block;color:rgba(244,217,225,.78);font-size:12.5px;padding:7px 12px;border-left:1px solid rgba(242,207,218,.22);text-decoration:none;white-space:nowrap;transition:color .2s,border-color .2s}
 .side-sub a:hover{color:#fff}
 .side-sub a.on{color:var(--gold-soft);border-left-color:var(--gold-soft);font-weight:500}
-.side-sub:not(.open) a{visibility:hidden}
-.side-sub>a{min-height:0}
+.side-sub:not(.open) a{visibility:hidden;transition:visibility 0s .3s}
 body.collapsed .side-sub,body.collapsed .side-item .caret{display:none}
 @media (max-width:1100px) and (min-width:761px){ body:not(.expanded) .side-sub,body:not(.expanded) .side-item .caret{display:none} }
 @media (max-width:760px){ body.collapsed .side-sub{display:grid} body.collapsed .side-item .caret{display:inline} }
