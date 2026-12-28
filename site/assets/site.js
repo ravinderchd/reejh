@@ -10,6 +10,7 @@
   const orderLink = (x) => D.wa
     ? 'https://wa.me/' + D.wa + '?text=' + encodeURIComponent(`Hello ${D.name}, I would like to order: ${x.n}${x.p ? ` (${rs(x.p)})` : ''}. Is it available?`)
     : (D.ig || '#contact');
+  const tgt = (href) => /^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '';   // footer link stays on the page
   const priceHtml = (x) => !x.p ? '<span class="ask">Price on request</span>' : `${rs(x.p)}${x.was ? ` <s>${rs(x.was)}</s> <small>${Math.round((1 - x.p / x.was) * 100)}% off</small>` : ''}`;
 
   // ---- menu
@@ -24,7 +25,7 @@
     grid.innerHTML = list.map(x => `<article class="card">
       <button class="ph" type="button" data-i="${D.p.indexOf(x)}" aria-label="View ${esc(x.n)}">${x.b ? `<span class="badge">${esc(x.b)}</span>` : x.was ? '<span class="badge sale">Sale</span>' : ''}<img src="${esc(x.img)}" alt="${esc(x.n)}" loading="lazy" decoding="async"></button>
       <div class="meta"><span class="sub">${esc(x.sub || catName(x.m))} · ${esc(D.colls[x.c] || '')}</span><h3>${esc(x.n)}</h3><div class="price">${priceHtml(x)}</div></div>
-      <div class="quick"><a class="w" href="${esc(orderLink(x))}" target="_blank" rel="noopener">${icon(D.wa ? 'wa' : 'ig')} Order</a>${D.wa && D.ig ? `<a class="i" href="${esc(D.ig)}" target="_blank" rel="noopener" aria-label="Ask on Instagram">${icon('ig')}</a>` : ''}</div></article>`).join('');
+      <div class="quick"><a class="w" href="${esc(orderLink(x))}"${tgt(orderLink(x))}>${icon(D.wa ? 'wa' : D.ig ? 'ig' : 'mail')} Order</a>${D.wa && D.ig ? `<a class="i" href="${esc(D.ig)}" target="_blank" rel="noopener" aria-label="Ask on Instagram">${icon('ig')}</a>` : ''}</div></article>`).join('');
     $('#none').style.display = list.length ? 'none' : 'block';
     $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tab));
     $$('#chips button').forEach(b => b.classList.toggle('on', b.dataset.v === col));
@@ -52,7 +53,9 @@
       $('#qimg').src = x.img; $('#qimg').alt = x.n;
       $('#qsub').textContent = [x.sub || catName(x.m), D.colls[x.c]].filter(Boolean).join(' · ');
       $('#qname').textContent = x.n; $('#qprice').innerHTML = priceHtml(x); $('#qdesc').textContent = x.d;
-      $('#qorder').href = orderLink(x);
+      const qo = $('#qorder'), href = orderLink(x);
+      qo.href = href;
+      if (/^https?:/.test(href)) { qo.target = '_blank'; qo.rel = 'noopener'; } else { qo.removeAttribute('target'); qo.onclick = () => qv.close(); }
       const th = $('#qthumbs'), imgs = x.imgs || [x.img];
       th.innerHTML = imgs.length > 1 ? imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-u="${esc(u)}"><img src="${esc(u)}" alt=""></button>`).join('') : '';
       qv.showModal();
