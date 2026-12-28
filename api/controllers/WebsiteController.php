@@ -217,6 +217,120 @@ final class WebsiteController
         return self::galleryRows();
     }
 
+    // ---- shop categories: main (Suits, Jutti, Accessories) → subcategories
+
+    /** Main categories, each with its subcategories, in page order. */
+    public static function categories(): array
+    {
+        Auth::need('website.manage');
+        return self::categoryTree(false);
+    }
+
+    public static function categoryTree(bool $liveOnly): array
+    {
+        $rows = Db::all('SELECT id, parent_id, name, description, image_id, sort, is_active FROM site_categories'
+            . ($liveOnly ? ' WHERE is_active = 1' : '') . ' ORDER BY sort, id');
+        $main = [];
+        foreach ($rows as $r) if ($r['parent_id'] === null) $main[(int) $r['id']] = self::catRow($r) + ['subs' => []];
+        foreach ($rows as $r) if ($r['parent_id'] !== null && isset($main[(int) $r['parent_id']])) $main[(int) $r['parent_id']]['subs'][] = self::catRow($r);
+        return array_values($main);
+    }
+
+    private static function catRow(array $r): array
+    {
+        return ['id' => (int) $r['id'], 'parent_id' => $r['parent_id'] === null ? null : (int) $r['parent_id'], 'name' => $r['name'],
+            'description' => $r['description'], 'image_id' => $r['image_id'] ? (int) $r['image_id'] : null, 'sort' => (int) $r['sort'], 'is_active' => (int) $r['is_active']];
+    }
+
+    public static function addCategory(): array
+    {
+        Auth::need('website.manage');
+        $b = Http::body();
+        $parent = (int) ($b['parent_id'] ?? 0) ?: null;
+        $name = self::catName($b);
+        if ($parent && !Db::val('SELECT id FROM site_categories WHERE id = ? AND parent_id IS NULL', [$parent])) Http::fail(404, 'Main category not found');
+        self::catUnique($name, $parent, 0);
+        $sort = (int) Db::val('SELECT COALESCE(MAX(sort), 0) FROM site_categories WHERE ' . ($parent ? 'parent_id = ?' : 'parent_id IS NULL'), $parent ? [$parent] : []) + 1;
+        $id = Db::insert('site_categories', ['parent_id' => $parent, 'name' => $name, 'description' => self::catDesc($b), 'sort' => $sort, 'is_active' => 1]);
+        Audit::log('website', $id, 'create', ($parent ? 'Website subcategory added: ' . Db::val('SELECT name FROM site_categories WHERE id = ?', [$parent]) . ' → ' : 'Website category added: ') . $name);
+        return self::categoryTree(false);
+    }
+
+    public static function updateCategory(int $id): array
+    {
+        Auth::need('website.manage');
+        $c = Db::one('SELECT * FROM site_categories WHERE id = ?', [$id]) ?? Http::fail(404, 'Category not found');
+        $b = Http::body();
+        $row = [];
+        if (array_key_exists('name', $b)) { $row['name'] = self::catName($b); self::catUnique($row['name'], $c['parent_id'] === null ? null : (int) $c['parent_id'], $id); }
+        if (array_key_exists('description', $b)) $row['description'] = self::catDesc($b);
+        if (array_key_exists('is_active', $b)) $row['is_active'] = $b['is_active'] ? 1 : 0;
+        if ($row) Db::update('site_categories', $row, 'id = ?', [$id]);
+        $what = isset($row['is_active']) && count($row) === 1 ? ($row['is_active'] ? 'shown' : 'hidden') : 'updated';
+        Audit::log('website', $id, 'update', "Website category {$c['name']} $what");
+        return self::categoryTree(false);
+    }
+
+    public static function deleteCategory(int $id): array
+    {
+        Auth::need('website.manage');
+        $c = Db::one('SELECT * FROM site_categories WHERE id = ?', [$id]) ?? Http::fail(404, 'Category not found');
+        $subs = (int) Db::val('SELECT COUNT(*) FROM site_categories WHERE parent_id = ?', [$id]);
+        if ($subs) Http::fail(409, "Delete or move the $subs subcategor" . ($subs === 1 ? 'y' : 'ies') . " of {$c['name']} first");
+        Db::q('DELETE FROM site_categories WHERE id = ?', [$id]);
+        if ($c['image_id']) self::dropImageIfUnused((int) $c['image_id']);
+        Audit::log('website', $id, 'delete', "Website category deleted: {$c['name']}");
+        return self::categoryTree(false);
+    }
+
+    /** up / down: move in the list · image: upload the tile photo (form field "file") · noimage: remove it */
+    public static function categoryAction(int $id, string $action): array
+    {
+        Auth::need('website.manage');
+        $c = Db::one('SELECT * FROM site_categories WHERE id = ?', [$id]) ?? Http::fail(404, 'Category not found');
+        if ($action === 'up' || $action === 'down') {
+            Db::tx(static function () use ($c, $action) {
+                $ids = Db::col('SELECT id FROM site_categories WHERE ' . ($c['parent_id'] === null ? 'parent_id IS NULL' : 'parent_id = ?') . ' ORDER BY sort, id',
+                    $c['parent_id'] === null ? [] : [(int) $c['parent_id']]);
+                $ids = array_map('intval', $ids);
+                $i = array_search((int) $c['id'], $ids, true);
+                $j = $action === 'up' ? $i - 1 : $i + 1;
+                if ($j < 0 || $j >= count($ids)) return;
+                [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]];
+                foreach ($ids as $k => $cid) Db::update('site_categories', ['sort' => $k + 1], 'id = ?', [$cid]);
+            });
+        } elseif ($action === 'image' || $action === 'noimage') {
+            if ($c['parent_id'] !== null) Http::fail(422, 'Only main categories have a photo');
+            $new = $action === 'image' ? self::storeUpload() : null;
+            Db::update('site_categories', ['image_id' => $new], 'id = ?', [$id]);
+            if ($c['image_id'] && (int) $c['image_id'] !== $new) self::dropImageIfUnused((int) $c['image_id']);
+            Audit::log('website', $id, 'update', "Website category photo " . ($new ? 'changed' : 'removed') . ": {$c['name']}");
+        } else {
+            Http::fail(404, 'Unknown action');
+        }
+        return self::categoryTree(false);
+    }
+
+    private static function catName(array $b): string
+    {
+        $n = trim(preg_replace('/\s+/u', ' ', (string) ($b['name'] ?? '')));
+        if ($n === '') Http::fail(422, 'Please enter a name', ['fields' => ['name']]);
+        return mb_substr($n, 0, 80);
+    }
+
+    private static function catDesc(array $b): ?string
+    {
+        $d = trim((string) ($b['description'] ?? ''));
+        return $d === '' ? null : mb_substr($d, 0, 255);
+    }
+
+    private static function catUnique(string $name, ?int $parent, int $exceptId): void
+    {
+        $dupe = Db::val('SELECT id FROM site_categories WHERE LOWER(name) = LOWER(?) AND ' . ($parent ? 'parent_id = ?' : 'parent_id IS NULL') . ' AND id <> ?',
+            $parent ? [$name, $parent, $exceptId] : [$name, $exceptId]);
+        if ($dupe) Http::fail(409, "“{$name}” is already there", ['fields' => ['name']]);
+    }
+
     // ---- enquiries
 
     public static function enquiries(): array
@@ -328,6 +442,7 @@ final class WebsiteController
     private static function dropImageIfUnused(int $id): void
     {
         if (Db::val("SELECT skey FROM site_settings WHERE skey LIKE 'img_%' AND value = ?", [(string) $id])) return;
+        if (Db::val('SELECT id FROM site_categories WHERE image_id = ?', [$id])) return;
         foreach (Db::col('SELECT photos FROM site_gallery') as $p) if (in_array("s$id", Site::tokens($p), true)) return;
         $path = Db::val('SELECT file_path FROM site_images WHERE id = ?', [$id]);
         if (!$path) return;

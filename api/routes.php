@@ -90,6 +90,11 @@ return [
     ['POST',   '/website/gallery',          [WebsiteController::class, 'addGallery']],
     ['PUT',    '/website/gallery/{id}',     [WebsiteController::class, 'updateGallery']],
     ['DELETE', '/website/gallery/{id}',     [WebsiteController::class, 'deleteGallery']],
+    ['GET',    '/website/categories',       [WebsiteController::class, 'categories']],
+    ['POST',   '/website/categories',       [WebsiteController::class, 'addCategory']],
+    ['PUT',    '/website/categories/{id}',  [WebsiteController::class, 'updateCategory']],
+    ['DELETE', '/website/categories/{id}',  [WebsiteController::class, 'deleteCategory']],
+    ['POST',   '/website/categories/{id}/{action}', [WebsiteController::class, 'categoryAction']],
     ['GET',    '/website/enquiries',        [WebsiteController::class, 'enquiries']],
     ['PUT',    '/website/enquiries/{id}',   [WebsiteController::class, 'markEnquiry']],
 

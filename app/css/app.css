@@ -756,3 +756,27 @@ tr.ws-new td{background:#fdf6f8}
 .mat-row.big [data-k="m"]{border-color:#e0a04a}
 .qty2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media (max-width:1100px){.mat-row{grid-template-columns:1fr 1fr}.mat-row .mat-type{grid-column:1/-1}.mat-row .mat-del{grid-column:1/-1;justify-self:end;margin-top:0}}
+
+/* website → categories */
+.wc-list{display:grid;gap:14px}
+.wc-main{display:grid;grid-template-columns:170px minmax(0,1fr);gap:18px;border:1px solid var(--line);border-radius:var(--radius);padding:14px;background:#fff;transition:opacity .2s}
+.wc-main.off{background:var(--cream)}.wc-main.off .wc-pic img{opacity:.5}
+.wc-pic{position:relative;aspect-ratio:4/5;border-radius:10px;overflow:hidden;background:var(--blush);display:grid;place-items:center;text-align:center;font-size:12px;color:var(--muted)}
+.wc-pic img{width:100%;height:100%;object-fit:cover}
+.wc-pic svg{width:22px;height:22px}
+.wc-up{position:absolute;left:8px;right:8px;bottom:8px;justify-content:center}
+.wc-rm{position:absolute;right:6px;top:6px;background:#fff!important;min-height:30px;padding:0 9px}
+.wc-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wc-head h3{font-size:26px;margin:0 8px 0 0;color:var(--crimson)}
+.wc-desc{margin:2px 0 0}
+.wc-subs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wc-sub{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--paper);padding:0 4px 0 2px;transition:border-color .2s}
+.wc-sub:hover{border-color:var(--dusty)}
+.wc-sub.off{opacity:.55;border-style:dashed}
+.wc-sub button{border:0;background:none;color:var(--muted);font-size:13px;min-width:26px;height:34px;padding:0 5px;border-radius:999px}
+.wc-sub button:hover:not(:disabled){color:var(--crimson);background:var(--blush)}
+.wc-sub button:disabled{opacity:.3;cursor:default}
+.wc-sub .wc-sn{color:var(--ink);font-weight:500;padding:0 8px 0 12px}
+.wc-add{display:inline-flex;gap:6px}
+.wc-add .inp{min-height:36px;padding:6px 12px;width:200px}
+@media (max-width:700px){.wc-main{grid-template-columns:1fr}.wc-pic{aspect-ratio:16/9}}

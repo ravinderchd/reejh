@@ -20,7 +20,7 @@ const NAV = [
   { label: 'Reports', href: '#/reports', match: /^\/reports/, icon: 'reports', perm: ['reports.stock', 'reports.view'] },
   { g: 'Owner' },
   { label: 'Website', href: '#/website/gallery', match: /^\/website/, icon: 'globe', perm: ['website.manage'], badge: 'web',
-    sub: [['Gallery', 'gallery'], ['Pictures', 'pictures'], ['Page text', 'texts'], ['Contact info', 'contact'], ['Enquiries', 'enquiries']] },
+    sub: [['Gallery', 'gallery'], ['Categories', 'categories'], ['Pictures', 'pictures'], ['Page text', 'texts'], ['Contact info', 'contact'], ['Enquiries', 'enquiries']] },
   { label: 'Payments & Finance', href: '#/finance/overview', match: /^\/finance/, icon: 'rupee', perm: ['finance.view'] },
   { label: 'Users & Access', href: '#/settings/users', match: /^\/settings\/(users|roles)/, icon: 'users', perm: ['users.manage'] },
   { label: 'Settings', href: '#/settings', match: /^\/settings(\/(categories|fields|materials|business|sample))?$/, icon: 'settings', perm: ['catalog.manage', 'settings.manage', 'materials.manage'] },

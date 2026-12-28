@@ -4,7 +4,7 @@ import { shrinkImage, maxUploadMb } from '../upload.js';
 
 /** Website menu: gallery approvals, pictures, page text, contact info, enquiries. Owner (website.manage). */
 const TABS = [
-  ['gallery', 'Gallery'], ['pictures', 'Pictures'], ['texts', 'Page text'], ['contact', 'Contact info'], ['enquiries', 'Enquiries'],
+  ['gallery', 'Gallery'], ['categories', 'Categories'], ['pictures', 'Pictures'], ['texts', 'Page text'], ['contact', 'Contact info'], ['enquiries', 'Enquiries'],
 ];
 export const WEBSITE_TABS = TABS;
 const siteUrl = () => new URL('site/', document.baseURI).href;
@@ -12,20 +12,12 @@ const imgUrl = (id) => `${BASE}/public/img/${id}`;
 
 // text fields per section: [key, label, long?]
 const TEXT_GROUPS = [
-  ['Top of the page', [['site_name', 'Boutique name'], ['tagline', 'Tagline (under the name)'], ['announcement', 'Top strip message (empty = hidden)'],
-    ['hero_kicker', 'Small line above the headline'], ['hero_title', 'Headline (last word shows in italics)'], ['hero_text', 'Intro text', 1],
-    ['hero_cta', 'Main button'], ['hero_badge', 'Words circling the round photo'], ['ribbon', 'Moving ribbon (separate with commas)', 1]]],
-  ['Collections', [['col_title', 'Section title'], ['col_text', 'Section text'], ['col_bridal_title', 'Card 1 title'], ['col_bridal_text', 'Card 1 text'],
-    ['col_women_title', 'Card 2 title'], ['col_women_text', 'Card 2 text'], ['col_kids_title', 'Card 3 title'], ['col_kids_text', 'Card 3 text']]],
-  ['Creations gallery', [['gallery_title', 'Section title'], ['gallery_text', 'Section text', 1]]],
-  ['How it is made', [['studio_kicker', 'Small line'], ['studio_title', 'Section title'],
-    ['step1_title', 'Step 1'], ['step1_text', 'Step 1 text', 1], ['step2_title', 'Step 2'], ['step2_text', 'Step 2 text', 1],
-    ['step3_title', 'Step 3'], ['step3_text', 'Step 3 text', 1], ['step4_title', 'Step 4'], ['step4_text', 'Step 4 text', 1]]],
-  ['In the details', [['details_title', 'Section title'], ['detail_fabric_title', 'Detail 1'], ['detail_fabric_text', 'Detail 1 text'],
-    ['detail_hand_title', 'Detail 2'], ['detail_hand_text', 'Detail 2 text'], ['detail_finish_title', 'Detail 3'], ['detail_finish_text', 'Detail 3 text']]],
-  ['About', [['about_kicker', 'Small line'], ['about_title', 'Title'], ['about_text', 'Text (leave a blank line between paragraphs)', 2], ['about_sign', 'Signed by']]],
-  ['Enquiry form', [['enquiry_title', 'Title'], ['enquiry_text', 'Text', 1], ['enquiry_thanks', 'Thank-you message', 1]]],
-  ['Search engines & footer', [['seo_title', 'Page title (Google, browser tab)'], ['seo_description', 'Google description', 1], ['footer_text', 'Footer text', 1], ['footer_cta', 'Footer invitation (big line)']]],
+  ['Top of the page', [['site_name', 'Boutique name'], ['announcement', 'Top strip message (empty = hidden)'],
+    ['hero_kicker', 'Small line above the headline'], ['hero_title', 'Headline (last word shows in italics)'], ['hero_text', 'Intro text', 1], ['hero_cta', 'Main button']]],
+  ['Shop sections', [['cats_title', 'Categories: small line'], ['coll_title', 'Occasions: title'], ['shop_title', 'Products: title'], ['shop_text', 'Products: text', 1], ['insta_title', 'Photo grid: title']]],
+  ['How to order', [['how_title', 'Title'], ['how_text', 'Text'], ['how1_title', 'Step 1'], ['how1_text', 'Step 1 text', 1],
+    ['how2_title', 'Step 2'], ['how2_text', 'Step 2 text', 1], ['how3_title', 'Step 3'], ['how3_text', 'Step 3 text', 1]]],
+  ['Search engines & footer', [['seo_title', 'Page title (Google, browser tab)'], ['seo_description', 'Google description', 1], ['footer_text', 'Footer text', 1]]],
 ];
 const CONTACT = [['phone', 'Phone', 'tel', '+91 98765 43210'], ['whatsapp', 'WhatsApp number (if different)', 'tel', 'Same as phone'],
   ['email', 'Email', 'email', 'hello@reejhcloset.com'], ['instagram', 'Instagram link', 'url', 'https://instagram.com/…'],
@@ -46,7 +38,7 @@ export async function render(ctx) {
     if (!ctx.alive()) return;
     const n = $('[data-n="enquiries"]', ctx.view);
     if (data.new_enquiries) { n.textContent = data.new_enquiries; n.classList.remove('hidden'); }
-    await ({ gallery, pictures, texts, contact, enquiries })[tab[0]](ctx, body, data);
+    await ({ gallery, categories, pictures, texts, contact, enquiries })[tab[0]](ctx, body, data);
   } catch (e) { if (ctx.alive()) body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
 
@@ -242,6 +234,86 @@ function galleryForm(ctx, data, { lead, item }) {
       };
     },
   });
+}
+
+// ------------------------------------------------------------------ shop categories (main → subcategories)
+async function categories(ctx, body) {
+  let tree = await get('/website/categories');
+  if (!ctx.alive()) return;
+  const draw = () => {
+    body.innerHTML = `<div class="row" style="margin-bottom:12px"><p class="hint" style="margin:0;max-width:70ch">The shop menu on the website. <b>Main categories</b> (like Suits, Jutti, Accessories) show as big photo tiles; their <b>subcategories</b> show as filters under them. Hidden ones stay here but are not shown on the website.</p>
+      <span class="spacer"></span><button class="btn" data-addmain>＋ Add main category</button></div>
+      ${tree.length ? `<div class="wc-list">${tree.map((m, i) => `<section class="wc-main ${m.is_active ? '' : 'off'}" data-id="${m.id}">
+        <div class="wc-pic">${m.image_id ? `<img src="${imgUrl(m.image_id)}" alt="" loading="lazy">` : `<span>${icon('upload')}<br>Tile photo</span>`}
+          <label class="btn sm wc-up">${m.image_id ? 'Replace' : 'Upload'} photo<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-img></label>
+          ${m.image_id ? '<button class="btn plain sm wc-rm" data-noimg title="Remove photo">✕</button>' : ''}</div>
+        <div class="wc-body">
+          <div class="wc-head"><h3 class="serif">${esc(m.name)}</h3>${m.is_active ? '' : '<span class="chip">Hidden</span>'}<span class="spacer"></span>
+            <button class="btn plain sm" data-mv="up" ${i ? '' : 'disabled'} title="Move up">↑</button><button class="btn plain sm" data-mv="down" ${i < tree.length - 1 ? '' : 'disabled'} title="Move down">↓</button>
+            <button class="btn plain sm" data-edit>${icon('edit')} Edit</button><button class="btn plain sm" data-live>${m.is_active ? 'Hide' : 'Show'}</button><button class="btn plain sm" data-del title="Delete">${icon('trash')}</button></div>
+          ${m.description ? `<p class="muted wc-desc">${esc(m.description)}</p>` : ''}
+          <div class="eyebrow" style="margin:10px 0 8px">Subcategories <small class="muted">${m.subs.length}</small></div>
+          <div class="wc-subs">${m.subs.map((s, k) => `<span class="wc-sub ${s.is_active ? '' : 'off'}" data-id="${s.id}">
+              <button class="wc-sn" data-edit title="Rename">${esc(s.name)}</button>
+              <button data-mv="up" ${k ? '' : 'disabled'} title="Move left">‹</button><button data-mv="down" ${k < m.subs.length - 1 ? '' : 'disabled'} title="Move right">›</button>
+              <button data-live title="${s.is_active ? 'Hide' : 'Show'}">${s.is_active ? '◉' : '○'}</button><button data-del title="Delete">✕</button></span>`).join('')}
+            <form class="wc-add" data-addsub="${m.id}"><input class="inp" name="name" placeholder="Add a subcategory…" maxlength="80"><button class="btn ghost sm">Add</button></form></div>
+        </div></section>`).join('')}</div>` : empty('No categories yet', ' Add Suits, Jutti and Accessories to start.')}`;
+    wire();
+  };
+  const call = async (el, fn, msg) => { try { tree = await busy(el, fn); draw(); if (msg) toast(msg); } catch { /* shown */ } };
+  const find = (id) => tree.flatMap(m => [m, ...m.subs]).find(c => c.id === +id);
+  const form = (c, parent) => modal({
+    title: c ? `Edit ${c.name}` : parent ? `New subcategory of ${parent.name}` : 'New main category',
+    body: `<form class="form" id="wcf"><div class="fld"><label>Name <span class="req">*</span></label><input class="inp" name="name" maxlength="80" value="${esc(c?.name || '')}" placeholder="${parent || c?.parent_id ? 'e.g. Anarkali' : 'e.g. Suits'}"></div>
+      ${parent || c?.parent_id ? '' : `<div class="fld"><label>Short line on the tile (optional)</label><input class="inp" name="description" maxlength="255" value="${esc(c?.description || '')}" placeholder="e.g. Handmade Punjabi juttis"></div>`}</form>`,
+    foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>${c ? 'Save' : 'Add'}</button>`,
+    onMount: (el, close) => {
+      const f = $('#wcf', el);
+      setTimeout(() => f.name.focus(), 50);
+      f.onsubmit = (e) => { e.preventDefault(); $('[data-save]', el).click(); };
+      $('[data-save]', el).onclick = async (e) => {
+        const v = Object.fromEntries(new FormData(f));
+        try {
+          tree = await busy(e.currentTarget, () => c ? put('/website/categories/' + c.id, v) : post('/website/categories', { ...v, parent_id: parent?.id || null }));
+          close(); draw(); toast(c ? 'Saved ✦' : `${v.name} added ✦`);
+        } catch { /* shown */ }
+      };
+    },
+  });
+  const wire = () => {
+    $('[data-addmain]', body).onclick = () => form(null, null);
+    $$('[data-mv],[data-edit],[data-live],[data-del],[data-noimg]', body).forEach(b => b.onclick = async (e) => {
+      e.preventDefault();
+      const c = find(b.closest('[data-id]').dataset.id);
+      if (b.dataset.mv) return call(b, () => post(`/website/categories/${c.id}/${b.dataset.mv}`, {}));
+      if (b.hasAttribute('data-edit')) return form(c, null);
+      if (b.hasAttribute('data-live')) return call(b, () => put('/website/categories/' + c.id, { is_active: c.is_active ? 0 : 1 }), c.is_active ? `${c.name} hidden from the website` : `${c.name} shown on the website`);
+      if (b.hasAttribute('data-noimg')) { if (!await confirmBox(`Remove the tile photo of ${c.name}?`, { ok: 'Remove', danger: true })) return; return call(b, () => post(`/website/categories/${c.id}/noimage`, {}), 'Photo removed'); }
+      if (b.hasAttribute('data-del')) {
+        if (!await confirmBox(`Delete “${c.name}”?${c.subs?.length ? ' Its subcategories must be deleted first.' : ''}`, { ok: 'Delete', danger: true })) return;
+        return call(b, () => del('/website/categories/' + c.id), `${c.name} deleted`);
+      }
+    });
+    $$('[data-img]', body).forEach(inp => inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      const c = find(inp.closest('[data-id]').dataset.id), lbl = inp.closest('label');
+      try {
+        if (!/^image\/(jpeg|png|webp)$/.test(f.type)) throw new Error('Please choose a JPG, PNG or WEBP photo');
+        const small = await shrinkImage(f);
+        const fd = new FormData(); fd.append('file', small, small.name);
+        await call(lbl, () => api('POST', `/website/categories/${c.id}/image`, fd), 'Photo updated ✦');
+      } catch (e) { toastErr(e); }
+    });
+    $$('[data-addsub]', body).forEach(f => f.onsubmit = (e) => {
+      e.preventDefault();
+      const name = f.name.value.trim();
+      if (!name) return f.name.focus();
+      const id = f.dataset.addsub;
+      call($('button', f), () => post('/website/categories', { name, parent_id: +id }), `${name} added ✦`).then(() => $(`[data-addsub="${id}"] input`, body)?.focus());
+    });
+  };
+  draw();
 }
 
 // ------------------------------------------------------------------ enquiries
