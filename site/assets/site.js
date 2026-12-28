@@ -8,9 +8,9 @@
   const icon = (id) => `<svg aria-hidden="true"><use href="#i-${id}"/></svg>`;
   const catName = (k) => D.cats.find(c => c.key === k)?.name || '';
   const orderLink = (x) => D.wa
-    ? 'https://wa.me/' + D.wa + '?text=' + encodeURIComponent(`Hello ${D.name}, I would like to order: ${x.n} (${rs(x.p)}). Is it available?`)
+    ? 'https://wa.me/' + D.wa + '?text=' + encodeURIComponent(`Hello ${D.name}, I would like to order: ${x.n}${x.p ? ` (${rs(x.p)})` : ''}. Is it available?`)
     : (D.ig || '#contact');
-  const priceHtml = (x) => `${rs(x.p)}${x.was ? ` <s>${rs(x.was)}</s> <small>${Math.round((1 - x.p / x.was) * 100)}% off</small>` : ''}`;
+  const priceHtml = (x) => !x.p ? '<span class="ask">Price on request</span>' : `${rs(x.p)}${x.was ? ` <s>${rs(x.was)}</s> <small>${Math.round((1 - x.p / x.was) * 100)}% off</small>` : ''}`;
 
   // ---- menu
   const drawer = $('#drawer'), menuB = $('#menu');
@@ -53,8 +53,12 @@
       $('#qsub').textContent = [x.sub || catName(x.m), D.colls[x.c]].filter(Boolean).join(' · ');
       $('#qname').textContent = x.n; $('#qprice').innerHTML = priceHtml(x); $('#qdesc').textContent = x.d;
       $('#qorder').href = orderLink(x);
+      const th = $('#qthumbs'), imgs = x.imgs || [x.img];
+      th.innerHTML = imgs.length > 1 ? imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-u="${esc(u)}"><img src="${esc(u)}" alt=""></button>`).join('') : '';
       qv.showModal();
     }
+    const tb = e.target.closest('#qthumbs button');
+    if (tb) { $('#qimg').src = tb.dataset.u; $$('#qthumbs button').forEach(b => b.classList.toggle('on', b === tb)); }
     if (e.target.closest('[data-x]') || e.target === qv) qv.close();
   });
 

@@ -4,7 +4,7 @@ import { shrinkImage, maxUploadMb } from '../upload.js';
 
 /** Website menu: gallery approvals, pictures, page text, contact info, enquiries. Owner (website.manage). */
 const TABS = [
-  ['gallery', 'Gallery'], ['categories', 'Categories'], ['pictures', 'Pictures'], ['texts', 'Page text'], ['contact', 'Contact info'], ['enquiries', 'Enquiries'],
+  ['products', 'Products'], ['categories', 'Categories'], ['gallery', 'Gallery'], ['pictures', 'Pictures'], ['texts', 'Page text'], ['contact', 'Contact info'], ['enquiries', 'Enquiries'],
 ];
 export const WEBSITE_TABS = TABS;
 const siteUrl = () => new URL('site/', document.baseURI).href;
@@ -25,7 +25,7 @@ const CONTACT = [['phone', 'Phone', 'tel', '+91 98765 43210'], ['whatsapp', 'Wha
 
 export async function render(ctx) {
   const tab = TABS.find(t => t[0] === ctx.params[0]);
-  if (!tab) return ctx.go('#/website/gallery');
+  if (!tab) return ctx.go('#/website/products');
   ctx.title('Website · ' + tab[1], 'Website / ' + tab[1]);
   ctx.view.innerHTML = `<section class="panel">
     <div class="row" style="margin-bottom:6px"><p class="muted" style="margin:0">Changes show on the website straight away.</p><span class="spacer"></span>
@@ -38,7 +38,7 @@ export async function render(ctx) {
     if (!ctx.alive()) return;
     const n = $('[data-n="enquiries"]', ctx.view);
     if (data.new_enquiries) { n.textContent = data.new_enquiries; n.classList.remove('hidden'); }
-    await ({ gallery, categories, pictures, texts, contact, enquiries })[tab[0]](ctx, body, data);
+    await ({ products, gallery, categories, pictures, texts, contact, enquiries })[tab[0]](ctx, body, data);
   } catch (e) { if (ctx.alive()) body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
 
@@ -234,6 +234,128 @@ function galleryForm(ctx, data, { lead, item }) {
       };
     },
   });
+}
+
+// ------------------------------------------------------------------ products with prices
+const rupee = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+async function products(ctx, body) {
+  let data = await get('/website/products');
+  if (!ctx.alive()) return;
+  let filter = '', q = '';
+  const occName = (k) => data.occasions.find(o => o.key === k)?.name || '';
+  const draw = () => {
+    const list = data.products.filter(p => (!filter || String(p.category_id) === filter) && (!q || p.name.toLowerCase().includes(q)));
+    const priced = data.products.filter(p => p.price > 0).length;
+    body.innerHTML = `
+      <div class="row wp-top">
+        <p class="hint" style="margin:0;max-width:62ch">Everything in the shop on the website. Change a <b>price</b> right here in the list: it saves when you leave the box. A price of 0 shows “Price on request”. Fill <b>Before sale</b> to show a sale with the old price struck through.</p>
+        <span class="spacer"></span><button class="btn" data-add>＋ Add product</button></div>
+      ${data.products.length ? `<div class="row wp-filters">
+        <select class="inp" data-filter><option value="">All categories (${data.products.length})</option>${data.categories.map(c => `<option value="${c.id}" ${String(c.id) === filter ? 'selected' : ''}>${esc(c.name)} (${data.products.filter(p => p.category_id === c.id).length})</option>`).join('')}</select>
+        <input class="inp" data-q placeholder="Search products…" value="${esc(q)}">
+        <span class="muted wp-count">${priced} of ${data.products.length} have a price · ${data.products.filter(p => p.is_live).length} shown</span></div>
+      <div class="wp-list">${list.map(p => `<div class="wp-row ${p.is_live ? '' : 'off'}" data-id="${p.id}">
+          <span class="wp-th">${p.photos[0] ? `<img src="${imgUrl(p.photos[0])}" alt="" loading="lazy">` : ''}${p.photos.length > 1 ? `<i>${p.photos.length}</i>` : ''}</span>
+          <div class="wp-name"><b>${esc(p.name)}</b>${p.badge ? ` <span class="chip gold">${esc(p.badge)}</span>` : ''}${p.is_live ? '' : ' <span class="chip">Hidden</span>'}
+            <small>${esc([p.category ? p.category + (p.sub ? ' › ' + p.sub : '') : 'No category', occName(p.occasion)].filter(Boolean).join(' · '))}</small></div>
+          <label class="wp-price"><span>Price</span><span class="inp-unit"><input class="inp" data-price="price" inputmode="decimal" value="${p.price ? +p.price : ''}" placeholder="0"><span>₹</span></span></label>
+          <label class="wp-price"><span>Before sale</span><span class="inp-unit"><input class="inp" data-price="was_price" inputmode="decimal" value="${p.was_price ? +p.was_price : ''}" placeholder="—"><span>₹</span></span></label>
+          <div class="wp-act"><button class="btn plain sm" data-edit>${icon('edit')} Edit</button><button class="btn plain sm" data-live>${p.is_live ? 'Hide' : 'Show'}</button><button class="btn plain sm" data-del title="Delete">${icon('trash')}</button></div>
+        </div>`).join('') || '<p class="muted">No products match.</p>'}</div>`
+      : `<div class="wp-empty">${empty('No products yet', ` The website is showing ${data.starter_count} sample products. Copy them in to edit their names, prices and photos, or add your own.`)}
+          <div class="row" style="justify-content:center;gap:10px"><button class="btn" data-starter>Copy the ${data.starter_count} sample products in</button><button class="btn ghost" data-add2>＋ Add my own product</button></div></div>`}`;
+    wire();
+  };
+  const call = async (el, fn, msg) => { try { data = await busy(el, fn); draw(); if (msg) toast(msg); return true; } catch { return false; } };
+  const wire = () => {
+    $('[data-add]', body).onclick = () => productForm(null);
+    const a2 = $('[data-add2]', body); if (a2) a2.onclick = () => productForm(null);
+    const st = $('[data-starter]', body);
+    if (st) st.onclick = () => call(st, () => post('/website/products/starter', {}), 'Sample products added ✦ Now set your own prices');
+    const fs = $('[data-filter]', body); if (fs) fs.onchange = () => { filter = fs.value; draw(); };
+    const qs = $('[data-q]', body); if (qs) qs.oninput = () => { q = qs.value.trim().toLowerCase(); const pos = qs.selectionStart; draw(); const n = $('[data-q]', body); n.focus(); n.setSelectionRange(pos, pos); };
+    $$('.wp-row', body).forEach(row => {
+      const p = data.products.find(x => x.id === +row.dataset.id);
+      $$('[data-price]', row).forEach(inp => {
+        inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } };
+        inp.onchange = async () => {
+          const k = inp.dataset.price, v = inp.value.trim().replace(/[₹,\s]/g, '');
+          if (v !== '' && !/^\d+(\.\d{1,2})?$/.test(v)) { toastErr(new Error('Please type the price in rupees, e.g. 4850')); inp.value = p[k] || ''; return; }
+          const ok = await call(inp, () => put('/website/products/' + p.id, { [k]: v }),
+            k === 'price' ? (+v ? `${p.name}: ${rupee(v)} ✓` : `${p.name}: price on request`) : (+v ? `${p.name}: on sale (was ${rupee(v)})` : `${p.name}: sale removed`));
+          if (!ok) inp.value = p[k] || '';
+        };
+      });
+      $('[data-edit]', row).onclick = () => productForm(p);
+      $('[data-live]', row).onclick = (e) => call(e.currentTarget, () => put('/website/products/' + p.id, { is_live: p.is_live ? 0 : 1 }), p.is_live ? `${p.name} hidden from the website` : `${p.name} shown on the website`);
+      $('[data-del]', row).onclick = async (e) => {
+        if (!await confirmBox(`Delete “${p.name}” from the website? Its photos are deleted too.`, { ok: 'Delete', danger: true })) return;
+        call(e.currentTarget, () => del('/website/products/' + p.id), `${p.name} deleted`);
+      };
+    });
+  };
+
+  const productForm = (p) => {
+    let photos = p ? [...p.photos] : [];
+    const subOpts = (cid, sel) => {
+      const c = data.categories.find(x => x.id === +cid);
+      return `<option value="">${c?.subs.length ? '— Choose —' : '—'}</option>` + (c?.subs || []).map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}${s.is_active ? '' : ' (hidden)'}</option>`).join('');
+    };
+    modal({
+      title: p ? `Edit ${p.name}` : 'Add a product',
+      wide: true,
+      body: `<form class="form" id="wpf">
+        <div class="fgrid">
+          <div class="fld wide"><label>Product name <span class="req">*</span></label><input class="inp" name="name" maxlength="150" value="${esc(p?.name || '')}" placeholder="e.g. Bandhani Anarkali Suit"></div>
+          <div class="fld"><label>Category</label><select class="inp" name="category_id"><option value="">— Choose —</option>${data.categories.map(c => `<option value="${c.id}" ${c.id === p?.category_id ? 'selected' : ''}>${esc(c.name)}${c.is_active ? '' : ' (hidden)'}</option>`).join('')}</select></div>
+          <div class="fld"><label>Subcategory</label><select class="inp" name="sub_id">${subOpts(p?.category_id, p?.sub_id)}</select></div>
+          <div class="fld"><label>Occasion</label><select class="inp" name="occasion"><option value="">—</option>${data.occasions.map(o => `<option value="${o.key}" ${o.key === p?.occasion ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></div>
+          <div class="fld"><label>Price (₹)</label><div class="inp-unit"><input class="inp" name="price" inputmode="decimal" value="${p?.price ? +p.price : ''}" placeholder="0 = price on request"><span>₹</span></div></div>
+          <div class="fld"><label>Before sale (₹) <small class="muted">optional</small></label><div class="inp-unit"><input class="inp" name="was_price" inputmode="decimal" value="${p?.was_price ? +p.was_price : ''}" placeholder="Old price, shown struck through"><span>₹</span></div></div>
+          <div class="fld"><label>Badge <small class="muted">optional</small></label><input class="inp" name="badge" maxlength="30" list="wp-badges" value="${esc(p?.badge || '')}" placeholder="e.g. New, Bestseller"><datalist id="wp-badges"><option>New</option><option>Bestseller</option><option>Limited</option><option>Made to order</option></datalist></div>
+          <div class="fld wide"><label>Description</label><textarea class="inp" name="description" rows="3" maxlength="2000" placeholder="Fabric, work, what is included…">${esc(p?.description || '')}</textarea></div>
+        </div>
+        <div class="eyebrow" style="margin:14px 0 6px">Photos: the first one is the cover. Up to 12.</div>
+        <div class="wp-photos" id="wpp"></div>
+        <label class="btn ghost sm" style="margin-top:10px">${icon('upload')} Upload photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden id="wpup"></label>
+        <span class="hint" style="margin-left:8px">Photos are made smaller before upload (max ${maxUploadMb()} MB).</span>
+      </form>`,
+      foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>${p ? 'Save' : 'Add to website'}</button>`,
+      onMount: (el, close) => {
+        const f = $('#wpf', el), box = $('#wpp', el);
+        const drawPhotos = () => {
+          box.innerHTML = photos.length ? photos.map((id, i) => `<div class="wp-ph"><img src="${imgUrl(id)}" alt=""><small>${i ? i + 1 : '★ Cover'}</small>
+            <span><button type="button" data-l="${i}" ${i ? '' : 'disabled'} title="Move left">‹</button><button type="button" data-r="${i}" ${i < photos.length - 1 ? '' : 'disabled'} title="Move right">›</button><button type="button" data-x="${i}" title="Remove">✕</button></span></div>`).join('')
+            : '<p class="hint">No photos yet. A product shows on the website once it has a photo.</p>';
+          $$('[data-l]', box).forEach(b => b.onclick = () => { const i = +b.dataset.l; [photos[i - 1], photos[i]] = [photos[i], photos[i - 1]]; drawPhotos(); });
+          $$('[data-r]', box).forEach(b => b.onclick = () => { const i = +b.dataset.r; [photos[i + 1], photos[i]] = [photos[i], photos[i + 1]]; drawPhotos(); });
+          $$('[data-x]', box).forEach(b => b.onclick = () => { photos.splice(+b.dataset.x, 1); drawPhotos(); });
+        };
+        drawPhotos();
+        f.category_id.onchange = () => { f.sub_id.innerHTML = subOpts(f.category_id.value, null); };
+        $('#wpup', el).onchange = async (e) => {
+          const lbl = e.target.closest('label');
+          for (const file of [...e.target.files]) {
+            if (photos.length >= 12) { toastErr(new Error('Up to 12 photos per product')); break; }
+            try { const r = await busy(lbl, () => uploadSiteImage(file)); photos.push(r.id); drawPhotos(); } catch { /* shown */ }
+          }
+          e.target.value = '';
+        };
+        setTimeout(() => f.name.focus(), 50);
+        $('[data-save]', el).onclick = async (e) => {
+          const v = Object.fromEntries(new FormData(f));
+          if (!v.name.trim()) { toastErr(new Error('Please enter the product name')); return f.name.focus(); }
+          if (!photos.length && !await confirmBox('This product has no photo, so it will not show on the website until you add one. Save anyway?', { ok: 'Save' })) return;
+          try {
+            data = await busy(e.currentTarget, () => p ? put('/website/products/' + p.id, { ...v, photos }) : post('/website/products', { ...v, photos }));
+            close(); draw(); toast(p ? 'Saved ✦' : `${v.name} added to the website ✦`);
+          } catch { /* shown */ }
+        };
+      },
+    });
+  };
+  draw();
 }
 
 // ------------------------------------------------------------------ shop categories (main → subcategories)

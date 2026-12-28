@@ -267,3 +267,9 @@ dialog::backdrop{background:rgba(30,5,12,.6)}
 .card .ph{cursor:zoom-in}
 .qv .cap{color:var(--gold)}
 @media (max-width:860px){.cat .t{left:16px;right:16px;bottom:16px}.cat:not(:first-child) .t h3{font-size:clamp(24px,7vw,34px);overflow-wrap:anywhere}.cat:not(:first-child) .t p{display:none}.cats.n4{grid-template-columns:1fr 1fr}.cats.n2 .cat:first-child,.cats.n4 .cat:first-child{grid-column:auto;aspect-ratio:3/4}}
+.price .ask{font-weight:400;color:var(--muted);font-size:14px;font-style:italic}
+.qthumbs{display:flex;gap:8px;flex-wrap:wrap;margin:-6px 0 18px}
+.qthumbs:empty{display:none}
+.qthumbs button{width:56px;height:70px;padding:0;border:1px solid var(--line);background:none;opacity:.6}
+.qthumbs button.on{opacity:1;border-color:var(--maroon)}
+.qthumbs img{width:100%;height:100%;object-fit:cover}

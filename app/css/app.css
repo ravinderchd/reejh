@@ -780,3 +780,31 @@ tr.ws-new td{background:#fdf6f8}
 .wc-add{display:inline-flex;gap:6px}
 .wc-add .inp{min-height:36px;padding:6px 12px;width:200px}
 @media (max-width:700px){.wc-main{grid-template-columns:1fr}.wc-pic{aspect-ratio:16/9}}
+
+/* website → products */
+.wp-top{margin-bottom:12px;align-items:flex-start}
+.wp-filters{gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.wp-filters .inp{width:auto;min-width:200px}
+.wp-count{font-size:13px;margin-left:auto}
+.wp-list{display:grid;gap:8px}
+.wp-row{display:grid;grid-template-columns:58px minmax(0,1fr) 150px 150px auto;gap:14px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 12px 8px 8px;background:#fff}
+.wp-row.off{background:var(--cream)}.wp-row.off .wp-th img{opacity:.5}
+.wp-th{position:relative;width:58px;height:72px;border-radius:8px;overflow:hidden;background:var(--blush)}
+.wp-th img{width:100%;height:100%;object-fit:cover}
+.wp-th i{position:absolute;right:3px;bottom:3px;background:rgba(0,0,0,.6);color:#fff;font:500 10px var(--sans);font-style:normal;border-radius:6px;padding:1px 5px}
+.wp-name b{font-weight:500}
+.wp-name small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.wp-price{display:grid;gap:3px}
+.wp-price>span:first-child{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.wp-price .inp{min-height:38px;padding:6px 30px 6px 10px;font-weight:500}
+.wp-act{display:flex;gap:2px;justify-content:flex-end}
+.wp-empty{padding:10px 0 20px}
+.wp-photos{display:flex;flex-wrap:wrap;gap:10px}
+.wp-ph{position:relative;width:110px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.wp-ph img{width:100%;height:130px;object-fit:cover;display:block}
+.wp-ph small{display:block;text-align:center;font-size:11px;color:var(--muted);padding:3px 0}
+.wp-ph span{display:flex;justify-content:center;gap:2px;padding-bottom:4px}
+.wp-ph button{border:0;background:none;color:var(--muted);min-width:28px;height:26px;border-radius:6px}
+.wp-ph button:hover:not(:disabled){background:var(--blush);color:var(--crimson)}
+.wp-ph button:disabled{opacity:.3}
+@media (max-width:900px){.wp-row{grid-template-columns:58px minmax(0,1fr) minmax(0,1fr)}.wp-name{grid-column:2/-1}.wp-th{grid-row:span 2}.wp-act{grid-column:1/-1;justify-content:flex-start}}

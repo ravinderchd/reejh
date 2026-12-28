@@ -95,6 +95,11 @@ return [
     ['PUT',    '/website/categories/{id}',  [WebsiteController::class, 'updateCategory']],
     ['DELETE', '/website/categories/{id}',  [WebsiteController::class, 'deleteCategory']],
     ['POST',   '/website/categories/{id}/{action}', [WebsiteController::class, 'categoryAction']],
+    ['GET',    '/website/products',         [WebsiteController::class, 'products']],
+    ['POST',   '/website/products',         [WebsiteController::class, 'addProduct']],
+    ['POST',   '/website/products/starter', [WebsiteController::class, 'importStarter']],
+    ['PUT',    '/website/products/{id}',    [WebsiteController::class, 'updateProduct']],
+    ['DELETE', '/website/products/{id}',    [WebsiteController::class, 'deleteProduct']],
     ['GET',    '/website/enquiries',        [WebsiteController::class, 'enquiries']],
     ['PUT',    '/website/enquiries/{id}',   [WebsiteController::class, 'markEnquiry']],
 

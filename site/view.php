@@ -237,6 +237,7 @@ function site_render(array $data, array $opt): string
 <dialog id="qv" aria-label="Product"><button class="x" type="button" data-x aria-label="Close">×</button><div class="qv"><img id="qimg" alt=""><div class="tx">
   <span class="cap" id="qsub"></span><h3 id="qname"></h3><div class="price" id="qprice"></div>
   <p id="qdesc"></p>
+  <div class="qthumbs" id="qthumbs"></div>
   <a class="btn" id="qorder" href="#" target="_blank" rel="noopener"><?= $icon($waLink ? 'wa' : 'ig') ?> <?= $waLink ? 'Order on WhatsApp' : 'Ask on Instagram' ?></a>
   <?php if ($waLink && $ig): ?><a class="btn ig-b" href="<?= site_e($ig) ?>" target="_blank" rel="noopener"><?= $icon('ig') ?> Ask on Instagram</a><?php endif; ?>
   <ul><li>Made to your measurements</li><li>Colour changes on request</li><li>Payment confirmed with you directly</li></ul>

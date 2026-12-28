@@ -277,6 +277,8 @@ final class WebsiteController
         $c = Db::one('SELECT * FROM site_categories WHERE id = ?', [$id]) ?? Http::fail(404, 'Category not found');
         $subs = (int) Db::val('SELECT COUNT(*) FROM site_categories WHERE parent_id = ?', [$id]);
         if ($subs) Http::fail(409, "Delete or move the $subs subcategor" . ($subs === 1 ? 'y' : 'ies') . " of {$c['name']} first");
+        try { $used = (int) Db::val('SELECT COUNT(*) FROM site_products WHERE category_id = ? OR sub_id = ?', [$id, $id]); } catch (PDOException) { $used = 0; }
+        if ($used) Http::fail(409, "$used product" . ($used === 1 ? ' uses' : 's use') . " {$c['name']}. Move or delete them first (Website → Products)");
         Db::q('DELETE FROM site_categories WHERE id = ?', [$id]);
         if ($c['image_id']) self::dropImageIfUnused((int) $c['image_id']);
         Audit::log('website', $id, 'delete', "Website category deleted: {$c['name']}");
@@ -330,6 +332,154 @@ final class WebsiteController
             $parent ? [$name, $parent, $exceptId] : [$name, $exceptId]);
         if ($dupe) Http::fail(409, "“{$name}” is already there", ['fields' => ['name']]);
     }
+
+    // ---- products (with prices)
+
+    /** Products with their photos, plus what the form needs (categories, occasions). */
+    public static function products(): array
+    {
+        Auth::need('website.manage');
+        return ['products' => self::productRows(), 'categories' => self::categoryTree(false),
+            'occasions' => array_map(static fn($k, $v) => ['key' => $k, 'name' => $v[0]], array_keys(Site::COLLECTIONS), Site::COLLECTIONS),
+            'starter_count' => count(Site::SHOP_STARTER)];
+    }
+
+    public static function addProduct(): array
+    {
+        Auth::need('website.manage');
+        $row = self::productInput(Http::body(), true);
+        $row += ['is_live' => 1, 'sort' => (int) Db::val('SELECT COALESCE(MIN(sort), 0) FROM site_products') - 1, 'created_by' => Auth::id()];
+        $id = Db::insert('site_products', $row);
+        Audit::log('website', $id, 'create', "Website product added: {$row['name']} · " . self::rupees((float) $row['price']));
+        return self::products();
+    }
+
+    /** Any of: name, category_id, sub_id, occasion, price, was_price, badge, description, photos, is_live, sort. */
+    public static function updateProduct(int $id): array
+    {
+        Auth::need('website.manage');
+        $p = Db::one('SELECT * FROM site_products WHERE id = ?', [$id]) ?? Http::fail(404, 'Product not found');
+        $b = Http::body();
+        $row = self::productInput($b, false);
+        $price = $row['price'] ?? (float) $p['price'];
+        $was = array_key_exists('was_price', $row) ? $row['was_price'] : ($p['was_price'] !== null ? (float) $p['was_price'] : null);
+        if ($was !== null && $was <= $price) Http::fail(422, 'The original (before sale) price must be more than the price', ['fields' => ['was_price']]);
+        if (array_key_exists('is_live', $b)) $row['is_live'] = $b['is_live'] ? 1 : 0;
+        if (array_key_exists('sort', $b)) $row['sort'] = max(-9999, min(9999, (int) $b['sort']));
+        if ($row) Db::update('site_products', $row, 'id = ?', [$id]);
+        if (isset($row['photos'])) foreach (array_diff(self::ids($p['photos']), self::ids($row['photos'])) as $gone) self::dropImageIfUnused($gone);
+        $what = [];
+        if (isset($row['price']) && (float) $row['price'] !== (float) $p['price']) $what[] = 'price ' . self::rupees((float) $p['price']) . ' → ' . self::rupees((float) $row['price']);
+        if (array_key_exists('was_price', $row) && (float) $row['was_price'] !== (float) $p['was_price']) $what[] = $row['was_price'] ? 'sale (was ' . self::rupees((float) $row['was_price']) . ')' : 'sale removed';
+        if (isset($row['is_live'])) $what[] = $row['is_live'] ? 'shown' : 'hidden';
+        Audit::log('website', $id, 'update', "Website product {$p['name']} " . ($what ? implode(', ', $what) : 'updated'));
+        return self::products();
+    }
+
+    public static function deleteProduct(int $id): array
+    {
+        Auth::need('website.manage');
+        $p = Db::one('SELECT * FROM site_products WHERE id = ?', [$id]) ?? Http::fail(404, 'Product not found');
+        Db::q('DELETE FROM site_products WHERE id = ?', [$id]);
+        foreach (self::ids($p['photos']) as $img) self::dropImageIfUnused($img);
+        Audit::log('website', $id, 'delete', "Website product deleted: {$p['name']}");
+        return self::products();
+    }
+
+    /** Copy the sample products (and their photos) in as real, editable products. Skips names already there. */
+    public static function importStarter(): array
+    {
+        Auth::need('website.manage');
+        $have = array_map('mb_strtolower', Db::col('SELECT name FROM site_products'));
+        $cats = self::categoryTree(false);
+        $main = []; foreach ($cats as $c) $main[mb_strtolower($c['name'])] = $c;
+        $n = 0; $sort = (int) Db::val('SELECT COALESCE(MAX(sort), 0) FROM site_products');
+        foreach (Site::SHOP_STARTER as [$name, $m, $sub, $occ, $price, $was, $badge, $desc, $file]) {
+            if (in_array(mb_strtolower($name), $have, true)) continue;
+            $src = APP_ROOT . "/site/assets/img/shop/$file.jpg";
+            $photos = [];
+            if (is_file($src)) {
+                $tmp = tempnam(sys_get_temp_dir(), 'rcp');
+                copy($src, $tmp);
+                $path = 'site/' . bin2hex(random_bytes(12)) . '.jpg';
+                FileStore::put($path, $tmp, 'image/jpeg');
+                @unlink($tmp);
+                $dim = @getimagesize($src) ?: [null, null];
+                $photos[] = Db::insert('site_images', ['file_path' => $path, 'mime' => 'image/jpeg', 'width' => $dim[0], 'height' => $dim[1],
+                    'size_bytes' => (int) filesize($src), 'original_name' => "$file.jpg", 'created_by' => Auth::id()]);
+            }
+            $mc = $main[mb_strtolower($m)] ?? null;
+            $sc = null;
+            if ($mc) foreach ($mc['subs'] as $s) if (mb_strtolower($s['name']) === mb_strtolower($sub)) $sc = $s;
+            Db::insert('site_products', ['name' => $name, 'category_id' => $mc['id'] ?? null, 'sub_id' => $sc['id'] ?? null, 'occasion' => $occ,
+                'price' => $price, 'was_price' => $was ?: null, 'badge' => $badge ?: null, 'description' => $desc, 'photos' => json_encode($photos),
+                'is_live' => 1, 'sort' => ++$sort, 'created_by' => Auth::id()]);
+            $n++;
+        }
+        if ($n) Audit::log('website', null, 'create', "Added $n sample products to the website");
+        return self::products();
+    }
+
+    private static function productRows(): array
+    {
+        $rows = Db::all('SELECT p.*, c.name AS category, s.name AS sub FROM site_products p
+                           LEFT JOIN site_categories c ON c.id = p.category_id LEFT JOIN site_categories s ON s.id = p.sub_id
+                          ORDER BY p.sort, p.id DESC');
+        return array_map(static fn($r) => ['id' => (int) $r['id'], 'name' => $r['name'], 'category_id' => $r['category_id'] ? (int) $r['category_id'] : null,
+            'sub_id' => $r['sub_id'] ? (int) $r['sub_id'] : null, 'category' => $r['category'], 'sub' => $r['sub'], 'occasion' => $r['occasion'],
+            'price' => (float) $r['price'], 'was_price' => $r['was_price'] !== null ? (float) $r['was_price'] : null, 'badge' => $r['badge'],
+            'description' => $r['description'], 'photos' => self::ids($r['photos']), 'is_live' => (int) $r['is_live'], 'sort' => (int) $r['sort']], $rows);
+    }
+
+    /** Checked fields from the form; $creating requires the name. */
+    private static function productInput(array $b, bool $creating): array
+    {
+        $row = [];
+        if ($creating || array_key_exists('name', $b)) {
+            $n = trim(preg_replace('/\s+/u', ' ', (string) ($b['name'] ?? '')));
+            if ($n === '') Http::fail(422, 'Please enter the product name', ['fields' => ['name']]);
+            $row['name'] = mb_substr($n, 0, 150);
+        }
+        if (array_key_exists('category_id', $b) || array_key_exists('sub_id', $b)) {
+            $cat = (int) ($b['category_id'] ?? 0) ?: null;
+            $sub = (int) ($b['sub_id'] ?? 0) ?: null;
+            if ($cat && !Db::val('SELECT id FROM site_categories WHERE id = ? AND parent_id IS NULL', [$cat])) Http::fail(422, 'Choose a main category', ['fields' => ['category_id']]);
+            if ($sub && (!$cat || !Db::val('SELECT id FROM site_categories WHERE id = ? AND parent_id = ?', [$sub, $cat]))) Http::fail(422, 'That subcategory is not under the chosen category', ['fields' => ['sub_id']]);
+            $row['category_id'] = $cat; $row['sub_id'] = $sub;
+        }
+        if (array_key_exists('occasion', $b)) {
+            $o = (string) ($b['occasion'] ?? '');
+            $row['occasion'] = isset(Site::COLLECTIONS[$o]) ? $o : null;
+        }
+        foreach (['price', 'was_price'] as $k) {
+            if (!array_key_exists($k, $b) && !($creating && $k === 'price')) continue;
+            $v = trim(str_replace([',', '₹', ' '], '', (string) ($b[$k] ?? '')));
+            if ($v !== '' && (!is_numeric($v) || (float) $v < 0 || (float) $v > 99999999)) Http::fail(422, 'Please enter the price in rupees, e.g. 4850', ['fields' => [$k]]);
+            $row[$k] = $k === 'price' ? round((float) $v, 2) : ($v === '' || (float) $v <= 0 ? null : round((float) $v, 2));
+        }
+        if (array_key_exists('badge', $b)) { $x = trim((string) $b['badge']); $row['badge'] = $x === '' ? null : mb_substr($x, 0, 30); }
+        if (array_key_exists('description', $b)) { $x = trim((string) $b['description']); $row['description'] = $x === '' ? null : mb_substr($x, 0, 2000); }
+        if ($creating || array_key_exists('photos', $b)) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', is_array($b['photos'] ?? null) ? $b['photos'] : []))));
+            if ($ids) {
+                $ok = array_map('intval', Db::col('SELECT id FROM site_images WHERE id IN (' . implode(',', $ids) . ')'));
+                $ids = array_values(array_filter($ids, static fn($i) => in_array($i, $ok, true)));
+            }
+            $row['photos'] = json_encode(array_slice($ids, 0, 12));
+        }
+        $price = $row['price'] ?? null; $was = $row['was_price'] ?? null;
+        if ($price !== null && $was !== null && $was <= $price) Http::fail(422, 'The original (before sale) price must be more than the price', ['fields' => ['was_price']]);
+        return $row;
+    }
+
+    /** site_images ids in a product's photo list. */
+    private static function ids(mixed $json): array
+    {
+        $v = is_string($json) ? json_decode($json, true) : $json;
+        return is_array($v) ? array_values(array_filter(array_map('intval', $v))) : [];
+    }
+
+    private static function rupees(float $n): string { return '₹' . number_format($n, $n == floor($n) ? 0 : 2); }
 
     // ---- enquiries
 
@@ -443,6 +593,7 @@ final class WebsiteController
     {
         if (Db::val("SELECT skey FROM site_settings WHERE skey LIKE 'img_%' AND value = ?", [(string) $id])) return;
         if (Db::val('SELECT id FROM site_categories WHERE image_id = ?', [$id])) return;
+        try { foreach (Db::col('SELECT photos FROM site_products') as $p) if (in_array($id, self::ids($p), true)) return; } catch (PDOException) { /* table not there yet */ }
         foreach (Db::col('SELECT photos FROM site_gallery') as $p) if (in_array("s$id", Site::tokens($p), true)) return;
         $path = Db::val('SELECT file_path FROM site_images WHERE id = ?', [$id]);
         if (!$path) return;

@@ -228,11 +228,25 @@ final class Site
                 'subs' => array_map(static fn($s) => $s['name'], $m['subs'])];
         }
         $byKey = array_column($cats, null, 'key');
+        $byId = array_column($cats, null, 'id');
         $products = [];
-        foreach (self::SHOP_STARTER as [$name, $main, $sub, $col, $price, $was, $badge, $desc, $file]) {
+        // real products from the CRM (Website → Products); the samples below show only while there are none
+        try { $rows = Db::all('SELECT p.*, s.name AS sub FROM site_products p LEFT JOIN site_categories s ON s.id = p.sub_id WHERE p.is_live = 1 ORDER BY p.sort, p.id DESC'); }
+        catch (Throwable) { $rows = []; }
+        foreach ($rows as $r) {
+            $cid = $r['category_id'] ? (int) $r['category_id'] : null;
+            if ($cid && !isset($byId[$cid])) continue;                                   // its category is hidden
+            $imgs = [];
+            foreach (json_decode((string) $r['photos'], true) ?: [] as $i) $imgs[] = $base . '/public/img/' . (int) $i;
+            if (!$imgs) continue;
+            $products[] = ['n' => $r['name'], 'm' => $cid ? $byId[$cid]['key'] : '', 'sub' => (string) ($r['sub'] ?? ''), 'c' => (string) ($r['occasion'] ?? ''),
+                'p' => (float) $r['price'], 'was' => $r['was_price'] !== null ? (float) $r['was_price'] : null, 'b' => (string) ($r['badge'] ?? ''),
+                'd' => (string) ($r['description'] ?? ''), 'img' => $imgs[0], 'imgs' => $imgs];
+        }
+        if (!$rows) foreach (self::SHOP_STARTER as [$name, $main, $sub, $col, $price, $was, $badge, $desc, $file]) {
             $k = mb_strtolower($main);
             if (!isset($byKey[$k]) || !($img = $pic($file))) continue;               // main category removed or hidden
-            $products[] = ['n' => $name, 'm' => $k, 'sub' => $sub, 'c' => $col, 'p' => $price, 'was' => $was ?: null, 'b' => $badge, 'd' => $desc, 'img' => $img];
+            $products[] = ['n' => $name, 'm' => $k, 'sub' => $sub, 'c' => $col, 'p' => $price, 'was' => $was ?: null, 'b' => $badge, 'd' => $desc, 'img' => $img, 'imgs' => [$img]];
         }
         foreach ($cats as &$c) {
             $c['count'] = count(array_filter($products, static fn($p) => $p['m'] === $c['key']));
@@ -246,9 +260,9 @@ final class Site
         $slides = [];
         $own = self::slotImages()['hero_main'] ?? null;
         if ($own) $slides[] = ['img' => $base . '/public/img/' . $own, 'n' => '', 'sub' => '', 'p' => null];
-        foreach (['maroon bridal lehenga', 'bandhani anarkali suit', 'phulkari punjabi jutti', 'rajwadi bangle set'] as $want)
+        if (!$rows) foreach (['maroon bridal lehenga', 'bandhani anarkali suit', 'phulkari punjabi jutti', 'rajwadi bangle set'] as $want)
             foreach ($products as $p) if (mb_strtolower($p['n']) === $want) $slides[] = ['img' => $p['img'], 'n' => $p['n'], 'sub' => $p['sub'], 'p' => $p['p']];
-        if (!$slides) foreach (array_slice($products, 0, 4) as $p) $slides[] = ['img' => $p['img'], 'n' => $p['n'], 'sub' => $p['sub'], 'p' => $p['p']];
+        if (count($slides) < 2) foreach (array_slice($products, 0, 4) as $p) $slides[] = ['img' => $p['img'], 'n' => $p['n'], 'sub' => $p['sub'], 'p' => $p['p']];
         if (!$slides && ($j = $pic('jutti-row'))) $slides[] = ['img' => $j, 'n' => '', 'sub' => '', 'p' => null];
         return ['cats' => $cats, 'products' => $products, 'collections' => $colls, 'slides' => $slides, 'logo' => $pic('logo')];
     }
