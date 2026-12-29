@@ -8,6 +8,8 @@ declare(strict_types=1);
 final class WebsiteController
 {
     private const IMG_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    private const VIDEO_TYPES = ['video/mp4' => 'mp4', 'video/webm' => 'webm', 'video/quicktime' => 'mov', 'video/x-m4v' => 'mp4'];
+    private const PLACES = ['hero' => 'Top of the page', 'reel' => 'Reels', 'film' => 'Full-length video'];
 
     // ================================================================== public
 
@@ -29,6 +31,15 @@ final class WebsiteController
         $a = Db::one("SELECT file_path, mime FROM lead_attachments WHERE id = ? AND mime LIKE 'image/%'", [$id]);
         if (!$a || !Site::attachmentIsPublic($id)) Http::fail(404, 'Not found');
         FileStore::send($a['file_path'], (string) $a['mime'], "reejh-closet-work-$id." . (self::IMG_TYPES[$a['mime']] ?? 'jpg'), true);
+    }
+
+    /** An uploaded website video, only while it is shown. Supports byte ranges (seeking, iPhone). */
+    public static function publicVideo(int $id): never
+    {
+        $v = Db::one("SELECT file_path, mime FROM site_videos WHERE id = ? AND is_live = 1 AND kind = 'upload'", [$id]);
+        if (!$v || !$v['file_path']) Http::fail(404, 'Not found');
+        $mime = $v['mime'] === 'video/webm' ? 'video/webm' : 'video/mp4';               // .mov (H.264) plays as mp4 in browsers
+        FileStore::send($v['file_path'], $mime, "reejh-closet-video-$id." . self::VIDEO_TYPES[$mime], true);
     }
 
     /** Website enquiry form: adds the customer (if new) and an enquiry lead. */
@@ -420,6 +431,183 @@ final class WebsiteController
         return self::products();
     }
 
+    // ------------------------------------------------------------------ videos: top of the page, reels, full-length films
+
+    public static function videos(): array
+    {
+        Auth::need('website.manage');
+        try { $rows = Db::all('SELECT v.*, p.name AS product FROM site_videos v LEFT JOIN site_products p ON p.id = v.product_id ORDER BY v.sort, v.id'); }
+        catch (PDOException) { Http::fail(409, 'Videos need a one-time database update: run database/migrations/2026-12-30-site-videos.mysql.sql in phpMyAdmin, then open this page again.'); }
+        $own = $rows || Db::val("SELECT value FROM site_settings WHERE skey = 'videos_own'");
+        $pmax = min(self::iniBytes('upload_max_filesize'), self::iniBytes('post_max_size'));
+        return ['videos' => array_map(static fn($r) => ['id' => (int) $r['id'], 'kind' => $r['kind'], 'placement' => $r['placement'], 'title' => (string) ($r['title'] ?? ''),
+                'url' => $r['url'], 'size' => $r['size_bytes'] ? (int) $r['size_bytes'] : null, 'poster_id' => $r['poster_id'] ? (int) $r['poster_id'] : null,
+                'product_id' => $r['product_id'] ? (int) $r['product_id'] : null, 'product' => $r['product'], 'is_live' => (bool) $r['is_live'],
+                'youtube' => $r['kind'] === 'youtube' ? Site::youtubeId((string) $r['url']) : null], $rows),
+            'places' => self::PLACES,
+            'products' => array_map(static fn($p) => ['id' => (int) $p['id'], 'name' => $p['name']], Db::all('SELECT id, name FROM site_products ORDER BY name')),
+            'samples' => $own ? 0 : count(Site::VIDEO_STARTER), 'sample_count' => count(Site::VIDEO_STARTER),
+            'max_mb' => (int) floor(min((int) Env::get('VIDEO_MAX_MB', '100') * 1048576, $pmax ?: PHP_INT_MAX) / 1048576)];
+    }
+
+    /** Body: kind (upload|instagram|youtube), placement, title, url, poster_id, product_id. For an upload: multipart with "file" (and the same fields). */
+    public static function addVideo(): array
+    {
+        Auth::need('website.manage');
+        $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        if (!$_FILES && $len > 1048576 && ($pm = self::iniBytes('post_max_size')) && $len > $pm)
+            Http::fail(422, 'This video is larger than the server allows (' . ini_get('post_max_size') . '). Shorten it, or put it on YouTube and paste the link.');
+        $b = $_FILES ? $_POST : Http::body();
+        $kind = (string) ($b['kind'] ?? '');
+        if (!in_array($kind, ['upload', 'instagram', 'youtube'], true)) Http::fail(422, 'Choose: upload a video, an Instagram link or a YouTube link');
+        $row = self::videoInput($b, $kind, true);
+        $row['kind'] = $kind;
+        if ($kind === 'upload') $row += self::storeVideo();
+        $row += ['is_live' => 1, 'sort' => (int) Db::val('SELECT COALESCE(MAX(sort), 0) FROM site_videos') + 1, 'created_by' => Auth::id()];
+        $id = Db::insert('site_videos', $row);
+        self::markVideosOwn();
+        Audit::log('website', $id, 'create', 'Website video added (' . self::PLACES[$row['placement']] . '): ' . ($row['title'] ?: $kind));
+        return self::videos();
+    }
+
+    /** Any of: title, placement, url, poster_id, product_id, is_live. */
+    public static function updateVideo(int $id): array
+    {
+        Auth::need('website.manage');
+        $v = Db::one('SELECT * FROM site_videos WHERE id = ?', [$id]) ?? Http::fail(404, 'Video not found');
+        $b = Http::body();
+        $row = self::videoInput($b, (string) $v['kind'], false);
+        if (array_key_exists('is_live', $b)) $row['is_live'] = $b['is_live'] ? 1 : 0;
+        if ($row) Db::update('site_videos', $row, 'id = ?', [$id]);
+        if (array_key_exists('poster_id', $row) && $v['poster_id'] && (int) $v['poster_id'] !== (int) $row['poster_id']) self::dropImageIfUnused((int) $v['poster_id']);
+        Audit::log('website', $id, 'update', 'Website video ' . ($v['title'] ?: '#' . $id) . (isset($row['is_live']) ? ($row['is_live'] ? ' shown' : ' hidden') : ' updated'));
+        return self::videos();
+    }
+
+    public static function deleteVideo(int $id): array
+    {
+        Auth::need('website.manage');
+        $v = Db::one('SELECT * FROM site_videos WHERE id = ?', [$id]) ?? Http::fail(404, 'Video not found');
+        Db::q('DELETE FROM site_videos WHERE id = ?', [$id]);
+        if ($v['file_path']) FileStore::delete((string) $v['file_path']);
+        if ($v['poster_id']) self::dropImageIfUnused((int) $v['poster_id']);
+        Audit::log('website', $id, 'delete', 'Website video deleted: ' . ($v['title'] ?: '#' . $id));
+        return self::videos();
+    }
+
+    /** up | down: move within its place on the page. */
+    public static function videoAction(int $id, string $action): array
+    {
+        Auth::need('website.manage');
+        $v = Db::one('SELECT id, placement FROM site_videos WHERE id = ?', [$id]) ?? Http::fail(404, 'Video not found');
+        if (!in_array($action, ['up', 'down'], true)) Http::fail(404, 'Unknown action');
+        Db::tx(static function () use ($v, $action) {
+            $ids = array_map('intval', Db::col('SELECT id FROM site_videos WHERE placement = ? ORDER BY sort, id', [$v['placement']]));
+            $i = array_search((int) $v['id'], $ids, true);
+            $j = $action === 'up' ? $i - 1 : $i + 1;
+            if ($j < 0 || $j >= count($ids)) return;
+            [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]];
+            foreach ($ids as $k => $vid) Db::q('UPDATE site_videos SET sort = ? WHERE id = ?', [$k + 1, $vid]);
+        });
+        return self::videos();
+    }
+
+    /** Copy the sample clips (and their cover photos) in as real, editable videos. */
+    public static function importStarterVideos(): array
+    {
+        Auth::need('website.manage');
+        $have = array_map('mb_strtolower', array_map('strval', Db::col('SELECT title FROM site_videos')));
+        $prods = [];
+        foreach (Db::all('SELECT id, name FROM site_products') as $p) $prods[mb_strtolower($p['name'])] = (int) $p['id'];
+        $sort = (int) Db::val('SELECT COALESCE(MAX(sort), 0) FROM site_videos');
+        $n = 0;
+        foreach (Site::VIDEO_STARTER as [$where, $title, $file, $prod]) {
+            $src = APP_ROOT . "/site/assets/video/$file.mp4";
+            if (in_array(mb_strtolower($title), $have, true) || !is_file($src)) continue;
+            $path = 'site/video/' . bin2hex(random_bytes(12)) . '.mp4';
+            $tmp = tempnam(sys_get_temp_dir(), 'rcv');
+            copy($src, $tmp);
+            FileStore::put($path, $tmp, 'video/mp4');
+            @unlink($tmp);
+            $poster = null;
+            if (is_file($jpg = APP_ROOT . "/site/assets/video/$file.jpg")) {
+                $tmp = tempnam(sys_get_temp_dir(), 'rcp');
+                copy($jpg, $tmp);
+                $ppath = 'site/' . bin2hex(random_bytes(12)) . '.jpg';
+                FileStore::put($ppath, $tmp, 'image/jpeg');
+                @unlink($tmp);
+                $dim = @getimagesize($jpg) ?: [null, null];
+                $poster = Db::insert('site_images', ['file_path' => $ppath, 'mime' => 'image/jpeg', 'width' => $dim[0], 'height' => $dim[1],
+                    'size_bytes' => (int) filesize($jpg), 'original_name' => "$file.jpg", 'created_by' => Auth::id()]);
+            }
+            Db::insert('site_videos', ['kind' => 'upload', 'placement' => $where, 'title' => $title, 'file_path' => $path, 'mime' => 'video/mp4',
+                'size_bytes' => (int) filesize($src), 'poster_id' => $poster, 'product_id' => $prods[mb_strtolower($prod)] ?? null,
+                'is_live' => 1, 'sort' => ++$sort, 'created_by' => Auth::id()]);
+            $n++;
+        }
+        self::markVideosOwn();
+        if ($n) Audit::log('website', null, 'create', "Added $n sample videos to the website");
+        return self::videos();
+    }
+
+    private static function videoInput(array $b, string $kind, bool $creating): array
+    {
+        $row = [];
+        if ($creating || array_key_exists('placement', $b)) {
+            $p = (string) ($b['placement'] ?? 'reel');
+            if (!isset(self::PLACES[$p])) Http::fail(422, 'Choose where the video shows');
+            if ($p === 'hero' && $kind !== 'upload') Http::fail(422, 'The top of the page can only play a video file you upload. Put Instagram and YouTube videos in Reels or Full-length.', ['fields' => ['placement']]);
+            $row['placement'] = $p;
+        }
+        if ($creating || array_key_exists('title', $b)) $row['title'] = mb_substr(trim((string) ($b['title'] ?? '')), 0, 150) ?: null;
+        if ($kind !== 'upload' && ($creating || array_key_exists('url', $b))) {
+            $url = trim((string) ($b['url'] ?? ''));
+            if ($kind === 'youtube' && !Site::youtubeId($url)) Http::fail(422, 'Please paste a YouTube link, e.g. https://www.youtube.com/watch?v=… or https://youtu.be/…', ['fields' => ['url']]);
+            if ($kind === 'instagram' && !Site::instagramCode($url)) Http::fail(422, 'Please paste the link of an Instagram reel or post, e.g. https://www.instagram.com/reel/…', ['fields' => ['url']]);
+            $row['url'] = mb_substr($url, 0, 500);
+        }
+        if (array_key_exists('poster_id', $b)) {
+            $pid = (int) $b['poster_id'];
+            $row['poster_id'] = $pid && Db::val('SELECT id FROM site_images WHERE id = ?', [$pid]) ? $pid : null;
+        }
+        if (array_key_exists('product_id', $b)) {
+            $pid = (int) $b['product_id'];
+            $row['product_id'] = $pid && Db::val('SELECT id FROM site_products WHERE id = ?', [$pid]) ? $pid : null;
+        }
+        return $row;
+    }
+
+    /** The uploaded video file ("file"): checked, then saved. */
+    private static function storeVideo(): array
+    {
+        $f = $_FILES['file'] ?? null;
+        $err = $f['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) Http::fail(422, 'This video is larger than the server allows (' . ini_get('upload_max_filesize') . '). Shorten it, or put it on YouTube and paste the link.');
+        if ($err !== UPLOAD_ERR_OK) Http::fail(422, 'Please choose a video file to upload');
+        $max = (int) Env::get('VIDEO_MAX_MB', '100') * 1048576;
+        if ($f['size'] > $max) Http::fail(422, 'Video is too large (max ' . Env::get('VIDEO_MAX_MB', '100') . ' MB). For long videos, use a YouTube link.');
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']) ?: '';
+        if ($mime === 'application/octet-stream' && preg_match('/\.(mp4|m4v|mov)$/i', (string) $f['name'])) $mime = 'video/mp4';
+        if (!isset(self::VIDEO_TYPES[$mime])) Http::fail(422, 'Only MP4, MOV or WEBM videos');
+        $path = 'site/video/' . bin2hex(random_bytes(12)) . '.' . self::VIDEO_TYPES[$mime];
+        FileStore::put($path, $f['tmp_name'], $mime);
+        return ['file_path' => $path, 'mime' => $mime, 'size_bytes' => (int) $f['size']];
+    }
+
+    /** After the first own video (or the samples copied in), the sample clips stop showing. */
+    private static function markVideosOwn(): void
+    {
+        Db::upsert('site_settings', ['skey' => 'videos_own', 'value' => '1', 'updated_by' => Auth::id()], ['skey'], ['value', 'updated_by']);
+    }
+
+    private static function iniBytes(string $key): int
+    {
+        $v = trim((string) ini_get($key));
+        if ($v === '' || $v === '0' || $v === '-1') return 0;
+        $n = (int) $v;
+        return match (strtolower(substr($v, -1))) { 'g' => $n * 1073741824, 'm' => $n * 1048576, 'k' => $n * 1024, default => $n };
+    }
+
     private static function productRows(): array
     {
         $rows = Db::all('SELECT p.*, c.name AS category, s.name AS sub FROM site_products p
@@ -593,6 +781,7 @@ final class WebsiteController
     {
         if (Db::val("SELECT skey FROM site_settings WHERE skey LIKE 'img_%' AND value = ?", [(string) $id])) return;
         if (Db::val('SELECT id FROM site_categories WHERE image_id = ?', [$id])) return;
+        try { if (Db::val('SELECT id FROM site_videos WHERE poster_id = ?', [$id])) return; } catch (PDOException) { /* table not there yet */ }
         try { foreach (Db::col('SELECT photos FROM site_products') as $p) if (in_array($id, self::ids($p), true)) return; } catch (PDOException) { /* table not there yet */ }
         foreach (Db::col('SELECT photos FROM site_gallery') as $p) if (in_array("s$id", Site::tokens($p), true)) return;
         $path = Db::val('SELECT file_path FROM site_images WHERE id = ?', [$id]);

@@ -1,10 +1,10 @@
-import { BASE, get, post, put, del, api, blobUrl } from '../api.js';
+import { BASE, get, post, put, del, api, blobUrl, session } from '../api.js';
 import { esc, fmt, icon, modal, busy, toast, toastErr, confirmBox, empty, skeleton, $, $$ } from '../ui.js';
 import { shrinkImage, maxUploadMb } from '../upload.js';
 
-/** Website menu: gallery approvals, pictures, page text, contact info, enquiries. Owner (website.manage). */
+/** Website menu: products, categories, videos, gallery approvals, pictures, page text, contact info, enquiries. Owner (website.manage). */
 const TABS = [
-  ['products', 'Products'], ['categories', 'Categories'], ['gallery', 'Gallery'], ['pictures', 'Pictures'], ['texts', 'Page text'], ['contact', 'Contact info'], ['enquiries', 'Enquiries'],
+  ['products', 'Products'], ['categories', 'Categories'], ['videos', 'Videos'], ['gallery', 'Gallery'], ['pictures', 'Pictures'], ['texts', 'Page text'], ['contact', 'Contact info'], ['enquiries', 'Enquiries'],
 ];
 export const WEBSITE_TABS = TABS;
 const siteUrl = () => new URL('site/', document.baseURI).href;
@@ -15,6 +15,7 @@ const TEXT_GROUPS = [
   ['Top of the page', [['site_name', 'Boutique name'], ['announcement', 'Top strip message (empty = hidden)'],
     ['hero_kicker', 'Small line above the headline'], ['hero_title', 'Headline (last word shows in italics)'], ['hero_text', 'Intro text', 1], ['hero_cta', 'Main button']]],
   ['Shop sections', [['cats_title', 'Categories: small line'], ['coll_title', 'Occasions: title'], ['shop_title', 'Products: title'], ['shop_text', 'Products: text', 1], ['insta_title', 'Photo grid: title']]],
+  ['Videos', [['reels_cap', 'Reels: small line'], ['reels_title', 'Reels: title'], ['reels_text', 'Reels: text', 1], ['film_cap', 'Full-length video: small line'], ['film_title', 'Full-length video: title'], ['film_text', 'Full-length video: text', 1]]],
   ['How to order', [['how_title', 'Title'], ['how_text', 'Text'], ['how1_title', 'Step 1'], ['how1_text', 'Step 1 text', 1],
     ['how2_title', 'Step 2'], ['how2_text', 'Step 2 text', 1], ['how3_title', 'Step 3'], ['how3_text', 'Step 3 text', 1]]],
   ['Search engines & footer', [['seo_title', 'Page title (Google, browser tab)'], ['seo_description', 'Google description', 1], ['footer_text', 'Footer text', 1]]],
@@ -38,7 +39,7 @@ export async function render(ctx) {
     if (!ctx.alive()) return;
     const n = $('[data-n="enquiries"]', ctx.view);
     if (data.new_enquiries) { n.textContent = data.new_enquiries; n.classList.remove('hidden'); }
-    await ({ products, gallery, categories, pictures, texts, contact, enquiries })[tab[0]](ctx, body, data);
+    await ({ products, gallery, categories, videos, pictures, texts, contact, enquiries })[tab[0]](ctx, body, data);
   } catch (e) { if (ctx.alive()) body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
 
@@ -356,6 +357,193 @@ async function products(ctx, body) {
     });
   };
   draw();
+}
+
+// ------------------------------------------------------------------ videos: top of the page, reels, full-length
+const VKIND = { upload: 'Video file', instagram: 'Instagram', youtube: 'YouTube' };
+const VPLACE_HINT = {
+  hero: 'Plays silently at the top of the page, then the photos carry on. Upload a short clip (5–20 seconds, landscape or square).',
+  reel: 'Vertical videos in a row, like Instagram reels. They play silently on the page; customers tap to watch with sound.',
+  film: 'A large player for a longer video: your boutique story, a bridal film, a making-of. For long videos, YouTube works best.',
+};
+
+async function videos(ctx, body) {
+  let data = await get('/website/videos');
+  if (!ctx.alive()) return;
+  const thumb = (v) => v.poster_id ? `<img src="${imgUrl(v.poster_id)}" alt="" loading="lazy">`
+    : v.youtube ? `<img src="https://i.ytimg.com/vi/${esc(v.youtube)}/hqdefault.jpg" alt="" loading="lazy">`
+    : v.kind === 'upload' && v.is_live ? `<video src="${BASE}/public/video/${v.id}#t=1" muted preload="metadata"></video>`
+    : `<span class="wv-blank">${v.kind === 'instagram' ? 'IG' : '▶'}</span>`;
+  const mb = (b) => b ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB' : '';
+  const draw = () => {
+    const groups = Object.entries(data.places).map(([k, label]) => {
+      const list = data.videos.filter(v => v.placement === k);
+      return `<div class="wv-group"><div class="wv-gh"><h3>${esc(label)} <small class="muted">${list.length || ''}</small></h3><p class="hint">${esc(VPLACE_HINT[k])}</p>
+          <button class="btn ghost sm" data-add="${k}">＋ Add</button></div>
+        <div class="wv-list ${k}">${list.map((v, i) => `<div class="wv-card ${v.is_live ? '' : 'off'}" data-id="${v.id}">
+            <div class="wv-th ${k}">${thumb(v)}<span class="wv-k k-${v.kind}">${VKIND[v.kind]}</span>${v.is_live ? '' : '<span class="wv-hid">Hidden</span>'}</div>
+            <div class="wv-meta"><b>${esc(v.title || '(no title)')}</b>
+              <small>${esc([v.kind === 'upload' ? mb(v.size) : v.url?.replace(/^https?:\/\/(www\.)?/, '').slice(0, 42), v.product ? 'Shop: ' + v.product : ''].filter(Boolean).join(' · '))}</small></div>
+            <div class="wv-act"><button class="btn plain sm" data-up ${i ? '' : 'disabled'} title="Move earlier">↑</button><button class="btn plain sm" data-down ${i < list.length - 1 ? '' : 'disabled'} title="Move later">↓</button>
+              <button class="btn plain sm" data-edit title="Edit">${icon('edit')}</button><button class="btn plain sm" data-live>${v.is_live ? 'Hide' : 'Show'}</button><button class="btn plain sm" data-del title="Delete">${icon('trash')}</button></div>
+          </div>`).join('') || '<p class="muted wv-none">Nothing here yet.</p>'}</div></div>`;
+    }).join('');
+    body.innerHTML = `<div class="row wp-top"><p class="hint" style="margin:0;max-width:70ch">Videos on the website. <b>Upload</b> a video from your phone (MP4 or MOV, up to ${data.max_mb} MB), or paste the link of an <b>Instagram</b> reel or a <b>YouTube</b> video: nothing to upload, and it plays right on the website.</p></div>
+      ${data.samples ? `<div class="wv-sample"><div><b>The website is showing ${data.samples} sample videos</b><span class="hint">Free stock clips, until you add your own. Copy them in to keep, reorder or hide them; adding your own first video replaces all of them.</span></div>
+        <button class="btn" data-starter>Copy the ${data.samples} sample videos in</button></div>` : ''}
+      ${groups}`;
+    wire();
+  };
+  const call = async (el, fn, msg) => { try { data = await busy(el, fn); draw(); if (msg) toast(msg); return true; } catch { return false; } };
+  const wire = () => {
+    $$('[data-add]', body).forEach(b => b.onclick = () => videoForm(null, b.dataset.add));
+    const st = $('[data-starter]', body);
+    if (st) st.onclick = () => call(st, () => post('/website/videos/starter', {}), 'Sample videos copied in ✦');
+    $$('.wv-card', body).forEach(card => {
+      const v = data.videos.find(x => x.id === +card.dataset.id);
+      $('[data-edit]', card).onclick = () => videoForm(v, v.placement);
+      $('[data-up]', card).onclick = (e) => call(e.currentTarget, () => post(`/website/videos/${v.id}/up`, {}));
+      $('[data-down]', card).onclick = (e) => call(e.currentTarget, () => post(`/website/videos/${v.id}/down`, {}));
+      $('[data-live]', card).onclick = (e) => call(e.currentTarget, () => put('/website/videos/' + v.id, { is_live: v.is_live ? 0 : 1 }), v.is_live ? 'Video hidden from the website' : 'Video shown on the website');
+      $('[data-del]', card).onclick = async (e) => {
+        if (!await confirmBox(`Delete the video “${v.title || VKIND[v.kind]}” from the website?${v.kind === 'upload' ? ' The uploaded file is deleted too.' : ''}`, { ok: 'Delete', danger: true })) return;
+        call(e.currentTarget, () => del('/website/videos/' + v.id), 'Video deleted');
+      };
+    });
+  };
+
+  const videoForm = (v, place) => {
+    let kind = v?.kind || (place === 'film' ? 'youtube' : 'upload'), file = null, poster = v?.poster_id || null, autoPoster = null;
+    modal({
+      title: v ? 'Edit video' : 'Add a video',
+      wide: true,
+      body: `<form class="form" id="wvf">
+        <div class="eyebrow" style="margin:0 0 6px">Where on the website</div>
+        <div class="wv-places">${Object.entries(data.places).map(([k, label]) => `<label class="wv-place"><input type="radio" name="placement" value="${k}" ${k === place ? 'checked' : ''}><span><b>${esc(label)}</b><small>${esc(VPLACE_HINT[k])}</small></span></label>`).join('')}</div>
+        ${v ? '' : `<div class="eyebrow" style="margin:16px 0 6px">The video</div>
+        <div class="wv-kinds">${Object.entries(VKIND).map(([k, label]) => `<button type="button" class="wv-kind" data-kind="${k}">${k === 'upload' ? icon('upload') + ' Upload a video' : k === 'instagram' ? 'Instagram link' : 'YouTube link'}</button>`).join('')}</div>`}
+        <div class="fgrid" style="margin-top:12px">
+          <div class="fld wide" data-for="upload"><label>Video file <span class="req">*</span></label>
+            ${v ? `<p class="hint" style="margin:0">Uploaded video${v.size ? ' · ' + mb(v.size) : ''}. To change the file, delete this video and upload the new one.</p>`
+              : `<label class="wv-drop"><input type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm" hidden id="wvfile"><span id="wvfname">${icon('upload')} Choose a video from your phone or computer</span></label>
+              <small class="hint">MP4 or MOV, up to ${data.max_mb} MB. On iPhone, choose “Most compatible” in Settings → Camera → Formats for videos that play everywhere.</small>`}</div>
+          <div class="fld wide" data-for="instagram"><label>Instagram reel or post link <span class="req">*</span></label><input class="inp" name="url_instagram" value="${esc(v?.kind === 'instagram' ? v.url : '')}" placeholder="https://www.instagram.com/reel/…">
+            <small class="hint">On Instagram: open the reel → ⋯ or the paper plane → Copy link. The account must be public.</small></div>
+          <div class="fld wide" data-for="youtube"><label>YouTube link <span class="req">*</span></label><input class="inp" name="url_youtube" value="${esc(v?.kind === 'youtube' ? v.url : '')}" placeholder="https://www.youtube.com/watch?v=… or https://youtu.be/…">
+            <small class="hint">Any YouTube video or Short. On YouTube: Share → Copy.</small></div>
+          <div class="fld wide"><label>Title <small class="muted">optional, shows on the video</small></label><input class="inp" name="title" maxlength="150" value="${esc(v?.title || '')}" placeholder="e.g. Rani pink suit, in motion"></div>
+          <div class="fld wide" data-place="reel"><label>Shop this look <small class="muted">optional: a product from the shop shown under the video</small></label>
+            <select class="inp" name="product_id"><option value="">— None —</option>${data.products.map(p => `<option value="${p.id}" ${p.id === v?.product_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+            ${data.products.length ? '' : '<small class="hint">Add products under Website → Products to link them here.</small>'}</div>
+        </div>
+        <div class="eyebrow" style="margin:14px 0 6px">Cover photo <small class="muted" style="text-transform:none;letter-spacing:0">optional: shows before the video plays</small></div>
+        <div class="row" style="gap:12px;align-items:center"><div class="wv-cover" id="wvcov"></div>
+          <div><label class="btn ghost sm">${icon('upload')} Upload a cover photo<input type="file" accept="image/jpeg,image/png,image/webp" hidden id="wvpost"></label>
+          <button type="button" class="btn plain sm hidden" id="wvnopost">Remove</button>
+          <p class="hint" id="wvauto" style="margin:6px 0 0"></p></div></div>
+      </form>`,
+      foot: `<button class="btn plain" data-close>Cancel</button><button class="btn" data-save>${v ? 'Save' : 'Add to website'}</button>`,
+      onMount: (el, close) => {
+        const f = $('#wvf', el), cov = $('#wvcov', el);
+        const drawCover = () => {
+          cov.innerHTML = poster ? `<img src="${imgUrl(poster)}" alt="">` : autoPoster ? `<img src="${autoPoster.url}" alt="">` : kind === 'youtube' && ytId(f.url_youtube.value) ? `<img src="https://i.ytimg.com/vi/${ytId(f.url_youtube.value)}/hqdefault.jpg" alt="">` : '<span>No cover</span>';
+          $('#wvnopost', el).classList.toggle('hidden', !poster);
+          $('#wvauto', el).textContent = !poster && autoPoster ? 'A frame from the video will be used. Upload a photo to use that instead.' : !poster && kind === 'youtube' ? 'YouTube’s own picture is used.' : '';
+        };
+        const sync = () => {
+          const p = f.placement.value;
+          if (p === 'hero' && kind !== 'upload' && !v) kind = 'upload';
+          $$('.wv-kind', el).forEach(b => { b.classList.toggle('on', b.dataset.kind === kind); b.disabled = p === 'hero' && b.dataset.kind !== 'upload'; });
+          $$('[data-for]', el).forEach(d => d.classList.toggle('hidden', d.dataset.for !== kind));
+          $$('[data-place]', el).forEach(d => d.classList.toggle('hidden', d.dataset.place !== p));
+          $$('input[name=placement]', el).forEach(r => { r.disabled = !!v && v.kind !== 'upload' && r.value === 'hero'; });
+          drawCover();
+        };
+        $$('.wv-kind', el).forEach(b => b.onclick = () => { kind = b.dataset.kind; sync(); });
+        $$('input[name=placement]', el).forEach(r => r.onchange = sync);
+        f.url_youtube.oninput = drawCover;
+        const fin = $('#wvfile', el);
+        if (fin) fin.onchange = async () => {
+          file = fin.files[0] || null;
+          $('#wvfname', el).innerHTML = file ? `${esc(file.name)} <small class="muted">${mb(file.size)}</small>` : `${icon('upload')} Choose a video`;
+          if (file && file.size > data.max_mb * 1048576) toastErr(new Error(`This video is ${mb(file.size)}; the most the server takes is ${data.max_mb} MB. Shorten it, or upload it to YouTube and paste the link.`));
+          if (file && !f.title.value) f.title.value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/^(IMG|VID|MOV)\s*\d+$/i, '').trim();
+          autoPoster = file ? await videoFrame(file) : null;
+          drawCover();
+        };
+        $('#wvpost', el).onchange = async (e) => {
+          const pf = e.target.files[0]; if (!pf) return;
+          try { const r = await busy(e.target.closest('label'), () => uploadSiteImage(pf)); poster = r.id; drawCover(); } catch { /* shown */ }
+          e.target.value = '';
+        };
+        $('#wvnopost', el).onclick = () => { poster = null; drawCover(); };
+        sync();
+        $('[data-save]', el).onclick = async (e) => {
+          const b = e.currentTarget;
+          const fv = Object.fromEntries(new FormData(f));
+          const payload = { placement: f.placement.value, title: fv.title.trim(), product_id: f.placement.value === 'reel' ? fv.product_id : '' };
+          try {
+            if (!v && kind === 'upload') {
+              if (!file) { toastErr(new Error('Please choose the video file')); return; }
+              if (file.size > data.max_mb * 1048576) { toastErr(new Error(`This video is too large (max ${data.max_mb} MB). For long videos, use a YouTube link.`)); return; }
+            }
+            if (!poster && autoPoster && !v) { const r = await busy(b, () => uploadSiteImage(autoPoster.file)); poster = r.id; }
+            payload.poster_id = poster || '';
+            if (v) {
+              if (v.kind !== 'upload') payload.url = fv['url_' + v.kind];
+              data = await busy(b, () => put('/website/videos/' + v.id, payload));
+            } else if (kind === 'upload') {
+              const fd = new FormData();
+              Object.entries({ ...payload, kind }).forEach(([k, x]) => fd.append(k, x ?? ''));
+              fd.append('file', file, file.name);
+              data = await busy(b, () => sendWithProgress('/website/videos', fd, (p) => { b.textContent = `Uploading… ${p}%`; }));
+            } else data = await busy(b, () => post('/website/videos', { ...payload, kind, url: fv['url_' + kind] }));
+            close(); draw(); toast(v ? 'Saved ✦' : 'Video added to the website ✦');
+          } catch { b.textContent = v ? 'Save' : 'Add to website'; /* shown */ }
+        };
+      },
+    });
+  };
+  draw();
+}
+
+const ytId = (u) => (String(u).match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([\w-]{11})/) || [])[1] || null;
+
+/** A still from the chosen video file, to use as its cover (null if the browser cannot read it). */
+function videoFrame(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file), v = document.createElement('video');
+    const done = (r) => { URL.revokeObjectURL(url); resolve(r); };
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    setTimeout(() => done(null), 15000);
+    v.onloadedmetadata = () => { v.currentTime = Math.min(1.5, (v.duration || 2) / 3); };
+    v.onerror = () => done(null);
+    v.onseeked = () => {
+      const s = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+      if (!c.width) return done(null);
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      c.toBlob((blob) => blob ? done({ file: new File([blob], 'video-cover.jpg', { type: 'image/jpeg' }), url: c.toDataURL('image/jpeg', .7) }) : done(null), 'image/jpeg', .85);
+    };
+  });
+}
+
+/** POST a form with an upload progress callback (videos are large). */
+async function sendWithProgress(path, fd, onProgress) {
+  await api('GET', '/me');                     // refreshes the sign-in first if it has expired
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', BASE + path);
+    if (session.token) x.setRequestHeader('Authorization', 'Bearer ' + session.token);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
+    x.onerror = () => reject(new Error('No connection. Please check the internet and try again.'));
+    x.onload = () => {
+      let j; try { j = JSON.parse(x.responseText); } catch { j = { ok: false, error: x.status === 413 ? 'This video is larger than the server allows. Shorten it, or use a YouTube link.' : 'Unexpected server response (' + x.status + ')' }; }
+      if (j.ok) resolve(j.data); else reject(new Error(j.error || 'Upload failed'));
+    };
+    x.send(fd);
+  });
 }
 
 // ------------------------------------------------------------------ shop categories (main → subcategories)

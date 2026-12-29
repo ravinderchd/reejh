@@ -63,6 +63,19 @@ final class Site
         'winter'  => ['Winter', 'Velvet & warm silks', 'col-winter'],
     ];
 
+    /** Sample videos (free Pexels clips in site/assets/video/), shown until the Owner adds her own in the CRM:
+     *  [placement hero|reel|film, title, file (mp4 + jpg poster), sample product it links to ('' = none)] */
+    public const VIDEO_STARTER = [
+        ['hero', 'Inside the boutique', 'hero-boutique', ''],
+        ['reel', 'A walk through the boutique', 'reel-boutique', ''],
+        ['reel', 'Powder blue printed suit', 'reel-blue-suit', 'Powder Blue Organza Suit'],
+        ['reel', 'Bridal look, head to toe', 'reel-bridal', 'Kundan Bridal Jewellery Set'],
+        ['reel', 'Charcoal embroidered suit', 'reel-black-suit', ''],
+        ['reel', 'Rust lehenga twirl', 'reel-rust-lehenga', 'Maroon Bridal Lehenga'],
+        ['reel', 'Beige tissue suit with dupatta', 'reel-beige-suit', 'Floral Dupatta Suit'],
+        ['film', 'Haldi morning: a celebration in colour', 'film-haldi', ''],
+    ];
+
     /** Used until the site_categories table exists (migration 2026-12-28-site-categories not run yet). */
     private const DEFAULT_CATS = [
         'Suits' => ['Suit sets', 'Anarkali', 'Sharara & Gharara', 'Lehenga', 'Co-ord sets'],
@@ -97,6 +110,12 @@ final class Site
         'how2_title' => 'Chat with us',          'how2_text' => 'WhatsApp or Instagram opens with the design and price already written in. Tell us your size and colour.',
         'how3_title' => 'We confirm & deliver',  'how3_text' => 'We confirm the details and the payment with you directly, then pack and ship your order.',
         'insta_title'      => 'Follow us on Instagram',
+        'reels_cap'        => 'Watch & shop',
+        'reels_title'      => 'See the outfits move',
+        'reels_text'       => 'Short videos from our boutique and our Instagram. Tap one to watch it with sound.',
+        'film_cap'         => 'Our story',
+        'film_title'       => 'A closer look at our craft',
+        'film_text'        => 'From choosing the fabric to the final fitting: see how a Reejh Closet outfit comes together.',
         // collections (earlier design)
         'col_title'        => 'Collections',
         'col_text'         => 'Every outfit is made for one person. Choose where to begin.',
@@ -239,7 +258,7 @@ final class Site
             $imgs = [];
             foreach (json_decode((string) $r['photos'], true) ?: [] as $i) $imgs[] = $base . '/public/img/' . (int) $i;
             if (!$imgs) continue;
-            $products[] = ['n' => $r['name'], 'm' => $cid ? $byId[$cid]['key'] : '', 'sub' => (string) ($r['sub'] ?? ''), 'c' => (string) ($r['occasion'] ?? ''),
+            $products[] = ['id' => (int) $r['id'], 'n' => $r['name'], 'm' => $cid ? $byId[$cid]['key'] : '', 'sub' => (string) ($r['sub'] ?? ''), 'c' => (string) ($r['occasion'] ?? ''),
                 'p' => (float) $r['price'], 'was' => $r['was_price'] !== null ? (float) $r['was_price'] : null, 'b' => (string) ($r['badge'] ?? ''),
                 'd' => (string) ($r['description'] ?? ''), 'img' => $imgs[0], 'imgs' => $imgs];
         }
@@ -264,7 +283,68 @@ final class Site
             foreach ($products as $p) if (mb_strtolower($p['n']) === $want) $slides[] = ['img' => $p['img'], 'n' => $p['n'], 'sub' => $p['sub'], 'p' => $p['p']];
         if (count($slides) < 2) foreach (array_slice($products, 0, 4) as $p) $slides[] = ['img' => $p['img'], 'n' => $p['n'], 'sub' => $p['sub'], 'p' => $p['p']];
         if (!$slides && ($j = $pic('jutti-row'))) $slides[] = ['img' => $j, 'n' => '', 'sub' => '', 'p' => null];
-        return ['cats' => $cats, 'products' => $products, 'collections' => $colls, 'slides' => $slides, 'logo' => $pic('logo')];
+        $videos = self::videoData($base, $products);
+        // hero: uploaded videos play first, then the photos change as before
+        $slides = array_merge(array_map(static fn($v) => ['img' => $v['poster'], 'video' => $v['src'], 'n' => '', 'sub' => '', 'p' => null], $videos['hero']), $slides);
+        return ['cats' => $cats, 'products' => $products, 'collections' => $colls, 'slides' => $slides, 'logo' => $pic('logo'),
+            'reels' => $videos['reels'], 'films' => $videos['films']];
+    }
+
+    /** YouTube video id from any YouTube link (watch, youtu.be, shorts, embed, live), or null. */
+    public static function youtubeId(string $url): ?string
+    {
+        return preg_match('#(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/|v/)|youtu\.be/)([A-Za-z0-9_-]{11})#', $url, $m) ? $m[1] : null;
+    }
+
+    /** [type, code] of an Instagram post / reel link, or null. */
+    public static function instagramCode(string $url): ?array
+    {
+        if (!preg_match('#instagram\.com/(?:[A-Za-z0-9._]+/)?(p|reels?|tv)/([A-Za-z0-9_-]{5,40})#', $url, $m)) return null;
+        return [$m[1] === 'p' ? 'p' : ($m[1] === 'tv' ? 'tv' : 'reel'), $m[2]];
+    }
+
+    /** One video for the page: t title, k kind (file|instagram|youtube), src (file), poster, embed (player address), link, prod (index in $products). */
+    private static function videoItem(string $kind, string $title, ?string $src, ?string $poster, ?string $url, ?int $prod): ?array
+    {
+        $v = ['t' => $title, 'k' => $kind === 'upload' ? 'file' : $kind, 'src' => $src, 'poster' => $poster, 'embed' => null, 'link' => $url, 'prod' => $prod];
+        if ($kind === 'youtube') {
+            if (!($id = self::youtubeId((string) $url))) return null;
+            $v['embed'] = "https://www.youtube-nocookie.com/embed/$id?autoplay=1&rel=0&playsinline=1";
+            $v['poster'] ??= "https://i.ytimg.com/vi/$id/hqdefault.jpg";
+        } elseif ($kind === 'instagram') {
+            if (!($c = self::instagramCode((string) $url))) return null;
+            $v['embed'] = "https://www.instagram.com/{$c[0]}/{$c[1]}/embed/";
+        } elseif (!$src) return null;
+        return $v;
+    }
+
+    /** Videos from the CRM (Website → Videos); the free sample clips while the Owner has added none. */
+    public static function videoData(string $base, array $products): array
+    {
+        $out = ['hero' => [], 'reels' => [], 'films' => []];
+        $place = ['hero' => 'hero', 'reel' => 'reels', 'film' => 'films'];
+        $prodAt = [];
+        foreach ($products as $i => $p) { if (isset($p['id'])) $prodAt['#' . $p['id']] = $i; $prodAt[mb_strtolower($p['n'])] ??= $i; }
+        try {
+            $rows = Db::all('SELECT * FROM site_videos WHERE is_live = 1 ORDER BY sort, id');
+            $own = $rows || Db::val("SELECT value FROM site_settings WHERE skey = 'videos_own'");
+        } catch (Throwable) { $rows = []; $own = false; }                        // migration not run yet
+        foreach ($rows as $r) {
+            $kind = (string) $r['kind'];
+            if ($r['placement'] === 'hero' && $kind !== 'upload') continue;      // the top of the page plays uploaded files only
+            $v = self::videoItem($kind, (string) ($r['title'] ?? ''), $kind === 'upload' && $r['file_path'] ? $base . '/public/video/' . $r['id'] : null,
+                $r['poster_id'] ? $base . '/public/img/' . $r['poster_id'] : null, $r['url'], $r['product_id'] ? ($prodAt['#' . $r['product_id']] ?? null) : null);
+            if ($v && isset($place[$r['placement']])) $out[$place[$r['placement']]][] = $v;
+        }
+        if (!$own) {
+            $root = substr($base, 0, -strlen('/api')) . '/site/assets/video/';
+            foreach (self::VIDEO_STARTER as [$where, $title, $file, $prod]) {
+                if (!is_file(APP_ROOT . "/site/assets/video/$file.mp4")) continue;
+                $out[$place[$where]][] = self::videoItem('upload', $title, $root . "$file.mp4", is_file(APP_ROOT . "/site/assets/video/$file.jpg") ? $root . "$file.jpg" : null,
+                    null, $prod !== '' ? ($prodAt[mb_strtolower($prod)] ?? null) : null);
+            }
+        }
+        return $out;
     }
 
     public static function publicData(string $base): array

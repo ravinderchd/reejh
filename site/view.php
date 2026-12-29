@@ -9,7 +9,8 @@ declare(strict_types=1);
  *   's'     => texts (Site::texts()),
  *   'items' => approved gallery items [title, photos => [url…]] (used for the Instagram-style photo grid),
  *   'shop'  => Site::shopData(): cats [key, name, line, img, subs, count], products [n, m, sub, c, p, was, b, d, img],
- *              collections [key, name, line, img], slides [img, n, sub, p], logo,
+ *              collections [key, name, line, img], slides [img, video?, n, sub, p], logo,
+ *              reels / films [t title, k file|instagram|youtube, src, poster, embed, link, prod (index in products)],
  * ]
  * $opt = ['css' => href or inline css, 'js' => src or inline js, 'inline' => bool, 'crm' => '/crm/', 'note' => preview note]
  */
@@ -31,6 +32,7 @@ function site_render(array $data, array $opt): string
 {
     $s = $data['s']; $shop = $data['shop']; $items = $data['items'] ?? [];
     $cats = $shop['cats']; $products = $shop['products']; $colls = $shop['collections']; $slides = $shop['slides'];
+    $reels = $shop['reels'] ?? []; $films = $shop['films'] ?? [];
     $name = $s['site_name'] ?: 'Reejh Closet';
     $phone = trim((string) ($s['phone'] ?? ''));
     $wa = preg_replace('/\D+/', '', (string) (($s['whatsapp'] ?? '') ?: $phone));
@@ -81,10 +83,40 @@ function site_render(array $data, array $opt): string
     // hero slides
     $sl = '';
     foreach ($slides as $i => $x) {
-        $sl .= '<div class="sl' . ($i ? '' : ' on') . '" data-n="' . site_e($x['n']) . '" data-s="' . site_e($x['sub']) . '" data-p="' . ($x['p'] ? site_e(site_rs($x['p'])) : '') . '">'
-            . '<img src="' . site_e($x['img']) . '" alt=""' . ($i ? $lazy : '') . '></div>';
+        $media = !empty($x['video'])        // a video plays through once, then the photos carry on (it loops when it is the only slide)
+            ? '<video src="' . site_e($x['video']) . '"' . ($x['img'] ? ' poster="' . site_e($x['img']) . '"' : '') . ' muted playsinline' . ($i ? ' preload="none"' : ' autoplay preload="auto"') . (count($slides) === 1 ? ' loop' : '') . '></video>'
+            : '<img src="' . site_e($x['img']) . '" alt=""' . ($i ? $lazy : '') . '>';
+        $sl .= '<div class="sl' . ($i ? '' : ' on') . (!empty($x['video']) ? ' vid' : '') . '" data-n="' . site_e($x['n']) . '" data-s="' . site_e($x['sub']) . '" data-p="' . ($x['p'] ? site_e(site_rs($x['p'])) : '') . '">' . $media . '</div>';
     }
     $first = $slides[0] ?? null;
+    $ogImg = null;
+    foreach ($slides as $x) if ($x['img']) { $ogImg = $x['img']; break; }
+
+    // reels: short vertical videos (uploads, Instagram, YouTube Shorts); "Shop this look" opens the product
+    $kindIcon = static fn(array $v) => $v['k'] === 'instagram' ? 'ig' : ($v['k'] === 'youtube' ? 'yt' : 'play');
+    $reelHtml = '';
+    foreach ($reels as $i => $v) {
+        $p = $v['prod'] !== null ? ($products[$v['prod']] ?? null) : null;
+        $pic = $v['k'] === 'file'
+            ? '<video muted playsinline loop preload="none" data-src="' . site_e($v['src']) . '"' . ($v['poster'] ? ' poster="' . site_e($v['poster']) . '"' : '') . '></video>'
+            : ($v['poster'] ? '<img src="' . site_e($v['poster']) . '" alt=""' . $lazy . '>' : '<span class="blank">' . $icon($kindIcon($v)) . '</span>');
+        $reelHtml .= '<article class="reel"><button class="rp" type="button" data-reel="' . $i . '" aria-label="Play ' . site_e($v['t'] ?: 'video') . '">' . $pic
+            . '<span class="k k-' . $v['k'] . '">' . $icon($kindIcon($v)) . '</span><span class="pl">' . $icon('play') . '</span>'
+            . ($v['t'] !== '' ? '<span class="rt">' . site_e($v['t']) . '</span>' : '') . '</button>'
+            . ($p ? '<button class="shop" type="button" data-prod="' . $v['prod'] . '"><span>Shop this look</span><b>' . ($p['p'] ? site_e(site_rs($p['p'])) : 'Ask price') . '</b></button>' : '')
+            . '</article>';
+    }
+
+    // full-length video: the first one large, the others in a list next to it
+    $filmList = '';
+    foreach ($films as $i => $v) {
+        $filmList .= '<button type="button" class="fl' . ($i ? '' : ' on') . '" data-film="' . $i . '"><span class="ft">' . ($v['poster'] ? '<img src="' . site_e($v['poster']) . '" alt=""' . $lazy . '>' : '') . $icon('play') . '</span>'
+            . '<span><b>' . site_e($v['t'] ?: 'Watch the video') . '</b><small>' . ($v['k'] === 'youtube' ? 'YouTube' : ($v['k'] === 'instagram' ? 'Instagram' : 'Video')) . '</small></span></button>';
+    }
+    $f0 = $films[0] ?? null;
+    $filmPlayer = !$f0 ? '' : ($f0['k'] === 'file'
+        ? '<video controls playsinline preload="metadata" src="' . site_e($f0['src']) . '"' . ($f0['poster'] ? ' poster="' . site_e($f0['poster']) . '"' : '') . '></video>'
+        : '<button class="fstart" type="button" data-film-play="0" aria-label="Play ' . site_e($f0['t'] ?: 'video') . '">' . ($f0['poster'] ? '<img src="' . site_e($f0['poster']) . '" alt=""' . $lazy . '>' : '') . '<span class="pl">' . $icon('play') . '</span></button>');
 
     $steps = '';
     for ($k = 1; $k <= 3; $k++) $steps .= '<div class="step"><b>0' . $k . '</b><h3>' . site_e($s["how{$k}_title"]) . '</h3><p>' . site_e($s["how{$k}_text"]) . '</p></div>';
@@ -117,7 +149,7 @@ function site_render(array $data, array $opt): string
     $css = !empty($opt['inline']) ? '<style>' . $opt['css'] . '</style>' : '<link rel="stylesheet" href="' . site_e($opt['css']) . '">';
     $js = !empty($opt['inline']) ? '<script>' . $opt['js'] . '</script>' : '<script src="' . site_e($opt['js']) . '" defer></script>';
     $json = json_encode(['p' => $products, 'cats' => array_map(static fn($c) => ['key' => $c['key'], 'name' => $c['name'], 'subs' => $c['subs']], $cats),
-        'colls' => array_column($colls, 'name', 'key'), 'wa' => $wa, 'ig' => $ig, 'name' => $name],
+        'colls' => array_column($colls, 'name', 'key'), 'wa' => $wa, 'ig' => $ig, 'name' => $name, 'reels' => $reels, 'films' => $films],
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
     $note = !empty($opt['note']) ? '<p class="note">' . site_e($opt['note']) . '</p>' : '';
     $logoImg = static fn(string $cls = '') => $logo ? '<img class="' . $cls . '" src="' . site_e($logo) . '" alt="' . site_e($name) . '">' : '<span class="wordmark">' . site_e($name) . '</span>';
@@ -133,7 +165,7 @@ function site_render(array $data, array $opt): string
 <meta property="og:title" content="<?= site_e($s['seo_title']) ?>">
 <meta property="og:description" content="<?= site_e($s['seo_description']) ?>">
 <meta property="og:type" content="website">
-<?php if ($first && empty($opt['inline'])): ?><meta property="og:image" content="<?= site_e($first['img']) ?>">
+<?php if ($ogImg && empty($opt['inline'])): ?><meta property="og:image" content="<?= site_e($ogImg) ?>">
 <?php endif; ?>
 <meta name="theme-color" content="#4b0717">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -147,6 +179,8 @@ function site_render(array $data, array $opt): string
   <symbol id="i-ig" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor"/></symbol>
   <symbol id="i-fb" viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H8v3h2.5V21z"/></symbol>
   <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13a.8.8 0 0 0 1.2.7l10.3-6.5a.8.8 0 0 0 0-1.4L9.2 4.8A.8.8 0 0 0 8 5.5z"/></symbol>
+  <symbol id="i-yt" viewBox="0 0 24 24"><path fill="currentColor" d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8c1.6.4 7.8.4 7.8.4s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15V9l5.2 3z"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
 </svg>
 <?= $note ?>
@@ -208,6 +242,22 @@ function site_render(array $data, array $opt): string
   <p class="none" id="none">Nothing here yet. <a href="<?= site_e($orderHref) ?>"<?= $ext($orderHref) ?>>Message us</a> and we will show you what is coming.</p>
 </div></section>
 
+<?php if ($reelHtml): ?>
+<section class="sec reels" id="videos"><div class="wrap">
+  <div class="sec-h rv"><div><span class="cap"><?= site_e($s['reels_cap']) ?></span><h2><?= site_title($s['reels_title']) ?></h2><p><?= site_e($s['reels_text']) ?></p></div><?php if ($ig): ?><a class="link" href="<?= site_e($ig) ?>" target="_blank" rel="noopener">More on Instagram</a><?php endif; ?></div>
+  <div class="reel-row rv" id="reels"><?= $reelHtml ?></div>
+</div></section>
+<?php endif; ?>
+
+<?php if ($f0): ?>
+<section class="film" id="film"><div class="wrap film-g">
+  <div class="film-main rv" id="fmain"><?= $filmPlayer ?></div>
+  <div class="film-copy rv"><span class="cap"><?= site_e($s['film_cap']) ?></span><h2><?= site_title($s['film_title']) ?></h2><p><?= site_e($s['film_text']) ?></p>
+    <?php if (count($films) > 1): ?><div class="film-list" id="flist"><?= $filmList ?></div><?php endif; ?>
+    <div class="acts"><a class="btn gold" href="#shop"><?= site_e($s['hero_cta']) ?></a></div></div>
+</div></section>
+<?php endif; ?>
+
 <section class="sec how" id="how"><div class="wrap">
   <div class="sec-h rv"><div><span class="cap">How to order</span><h2><?= site_title($s['how_title']) ?></h2><p><?= site_e($s['how_text']) ?></p></div></div>
   <div class="steps rv"><?= $steps ?></div>
@@ -242,6 +292,10 @@ function site_render(array $data, array $opt): string
   <?php if ($waLink && $ig): ?><a class="btn ig-b" href="<?= site_e($ig) ?>" target="_blank" rel="noopener"><?= $icon('ig') ?> Ask on Instagram</a><?php endif; ?>
   <ul><li>Made to your measurements</li><li>Colour changes on request</li><li>Payment confirmed with you directly</li></ul>
 </div></div></dialog>
+
+<dialog id="vv" class="vv" aria-label="Video"><button class="x" type="button" data-vx aria-label="Close">×</button>
+  <button class="nav prev" type="button" data-vstep="-1" aria-label="Previous video">‹</button><button class="nav next" type="button" data-vstep="1" aria-label="Next video">›</button>
+  <div class="vv-in" id="vvin"></div><div class="vv-m" id="vvm"></div></dialog>
 
 <script type="application/json" id="shopdata"><?= $json ?></script>
 <?= $js ?>

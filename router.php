@@ -8,11 +8,19 @@ if (preg_match('#^/api(/|$)#', $path)) {
 }
 // the public website: /website or /site/ (and its assets)
 if (preg_match('#^/(website|site)/?$#', $path)) { require __DIR__ . '/site/index.php'; return true; }
-if (preg_match('#^/site/assets/(img/((works|shop)/)?)?[\w.-]+$#', $path)) {
+if (preg_match('#^/site/assets/(img/((works|shop)/)?|video/)?[\w.-]+$#', $path)) {
     $f = __DIR__ . $path;
     if (!is_file($f)) { http_response_code(404); return true; }
-    header('Content-Type: ' . (str_ends_with($f, '.css') ? 'text/css' : (str_ends_with($f, '.jpg') ? 'image/jpeg' : 'text/javascript')));
-    readfile($f);
+    $ext = pathinfo($f, PATHINFO_EXTENSION);
+    header('Content-Type: ' . (['css' => 'text/css', 'jpg' => 'image/jpeg', 'mp4' => 'video/mp4'][$ext] ?? 'text/javascript'));
+    $size = filesize($f); $from = 0; $to = $size - 1;
+    header('Accept-Ranges: bytes');
+    if (preg_match('/^bytes=(\d+)-(\d*)$/', $_SERVER['HTTP_RANGE'] ?? '', $m)) {   // videos ask for parts of the file
+        $from = (int) $m[1]; if ($m[2] !== '') $to = min($to, (int) $m[2]);
+        http_response_code(206); header("Content-Range: bytes $from-$to/$size");
+    }
+    header('Content-Length: ' . ($to - $from + 1));
+    $h = fopen($f, 'rb'); fseek($h, $from); echo fread($h, $to - $from + 1); fclose($h);
     return true;
 }
 $file = __DIR__ . '/app' . $path;

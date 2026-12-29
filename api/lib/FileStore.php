@@ -55,14 +55,28 @@ final class FileStore
         $root = realpath(APP_ROOT . '/uploads');
         if (!$full || !$root || !str_starts_with($full, $root) || !is_file($full)) Http::fail(404, 'File not found');
         header('Content-Type: ' . $mime);
-        header('Content-Length: ' . filesize($full));
+        $size = (int) filesize($full);
+        [$from, $to] = [0, $size - 1];
+        header('Accept-Ranges: bytes');
+        if (preg_match('/^bytes=(\d*)-(\d*)$/', (string) ($_SERVER['HTTP_RANGE'] ?? ''), $m) && ($m[1] !== '' || $m[2] !== '')) {
+            if ($m[1] === '') $from = max(0, $size - (int) $m[2]);                 // the last N bytes
+            else { $from = (int) $m[1]; if ($m[2] !== '') $to = min($size - 1, (int) $m[2]); }
+            if ($from > $to || $from >= $size) { header("Content-Range: bytes */$size"); http_response_code(416); exit; }
+            http_response_code(206);
+            header("Content-Range: bytes $from-$to/$size");
+        }
+        header('Content-Length: ' . ($to - $from + 1));
         if ($public) header('Cache-Control: public, max-age=604800');   // website pictures: anyone may cache them
         else {
             header('Cache-Control: private, max-age=86400');
             header('Vary: Authorization');   // never reuse a signed-in copy for a request without sign-in
         }
         header('Content-Disposition: inline; filename="' . str_replace(['"', "\r", "\n"], '', $name) . '"');
-        readfile($full);
+        if ($from === 0 && $to === $size - 1) { readfile($full); exit; }
+        $fh = fopen($full, 'rb');
+        fseek($fh, $from);
+        for ($left = $to - $from + 1; $left > 0 && !feof($fh); $left -= 65536) echo fread($fh, min(65536, $left));
+        fclose($fh);
         exit;
     }
 
@@ -86,8 +100,8 @@ final class FileStore
     {
         [$status, $res] = self::call('POST', self::base() . '/bucket', json_encode([
             'id' => self::bucket(), 'name' => self::bucket(), 'public' => false,
-            'file_size_limit' => (int) Env::get('UPLOAD_MAX_MB', '8') * 1024 * 1024,
-            'allowed_mime_types' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'],
+            'file_size_limit' => max((int) Env::get('UPLOAD_MAX_MB', '8'), (int) Env::get('VIDEO_MAX_MB', '100')) * 1024 * 1024,
+            'allowed_mime_types' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf', 'video/mp4', 'video/webm', 'video/quicktime'],
         ]), 'application/json');
         if (($status < 200 || $status >= 300) && !str_contains($res, 'already exists')) error_log("FileStore bucket $status: " . mb_substr($res, 0, 300));
     }
